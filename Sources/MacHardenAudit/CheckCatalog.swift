@@ -24,16 +24,16 @@ enum CheckCatalog {
         MacOSCoverageSource(
             title: "ASD Essential Eight ML3 OSCAL",
             scope: "Mac endpoint applicability triage",
-            sourceItems: "123",
+            sourceItems: "109",
             status: "Partial",
-            note: "Rows are tracked in the Five Eyes matrix; not all E8 profile controls are Mac endpoint controls."
+            note: "Rows are tracked in the Five Eyes matrix after Windows, server-only and source-not-applicable controls are excluded."
         ),
         MacOSCoverageSource(
             title: "ASD ISM endpoint candidates",
             scope: "Selected Mac-relevant ISM groups",
-            sourceItems: "612",
+            sourceItems: "534",
             status: "Partial",
-            note: "Derived from ISM OSCAL endpoint, media, hardening, management, assurance, networking, crypto and transfer groups."
+            note: "Derived from ISM OSCAL endpoint, media, hardening, management, assurance, networking, crypto and transfer groups after Mac-scope filtering."
         ),
         MacOSCoverageSource(
             title: "UK NCSC macOS Device Security Guidance",
@@ -45,16 +45,16 @@ enum CheckCatalog {
         MacOSCoverageSource(
             title: "US NIST mSCP all_rules_macos_26.0",
             scope: "macOS-specific source rules",
-            sourceItems: "333",
+            sourceItems: "260",
             status: "Partial",
-            note: "Use as the main backlog for complete macOS rule representation."
+            note: "Use as the main backlog for complete macOS rule representation; source-inherent and not-applicable rules are excluded from the user-facing matrix."
         ),
         MacOSCoverageSource(
             title: "US DISA STIG macOS 26.0 via mSCP",
             scope: "macOS STIG source rules",
-            sourceItems: "160",
+            sourceItems: "159",
             status: "Partial",
-            note: "High-assurance environments should track each STIG rule as automated, manual, not applicable or unsupported."
+            note: "High-assurance environments should track each retained STIG rule as automated, manual, MDM/admin-console evidence or planned app coverage."
         ),
         MacOSCoverageSource(
             title: "Canada CCCS Baseline",
@@ -66,9 +66,9 @@ enum CheckCatalog {
         MacOSCoverageSource(
             title: "NZISM topics and templates",
             scope: "Mac endpoint-applicable topic rows",
-            sourceItems: "9",
+            sourceItems: "8",
             status: "Partial",
-            note: "NZISM does not publish a Mac-only benchmark here; the matrix tracks public topic/template rows."
+            note: "NZISM does not publish a Mac-only benchmark here; the matrix tracks public topic rows that can produce Mac endpoint review items."
         )
     ]
 

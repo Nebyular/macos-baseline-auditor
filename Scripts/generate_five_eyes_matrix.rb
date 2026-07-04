@@ -26,6 +26,50 @@ SOURCE_URLS = {
   "NZ-NZISM" => "https://nzism.gcsb.govt.nz/"
 }.freeze
 
+POLICY_PERSONAL = "Home / personal use"
+POLICY_SMALL_BUSINESS = "Small business"
+POLICY_ENTERPRISE = "Enterprise managed"
+POLICY_GOVERNMENT = "Government / high assurance"
+POLICY_LEVELS = [
+  POLICY_PERSONAL,
+  POLICY_SMALL_BUSINESS,
+  POLICY_ENTERPRISE,
+  POLICY_GOVERNMENT
+].freeze
+
+PERSONAL_CHECKS = %w[
+  filevault
+  gatekeeper
+  sip
+  firewall
+  stealth
+  software-update
+  os-version
+  screen-lock
+  xprotect
+  remote-login
+  remote-apple-events
+  guest-user
+  automatic-login
+  password-hints
+  file-sharing
+  screen-sharing
+  ssh-root-login
+].freeze
+
+SMALL_BUSINESS_CHECKS = (
+  PERSONAL_CHECKS + %w[
+    admin-users
+    airdrop
+    auditd
+    edr-presence
+    icloud
+    mdm
+    time-machine
+    vpn
+  ]
+).uniq.freeze
+
 APP_CHECK_REVIEW_ONLY = %w[
   admin-users
   time-machine
@@ -39,7 +83,7 @@ APP_CHECK_MDM = %w[
 ].freeze
 
 CHECK_PATTERNS = [
-  [/filevault|full disk|data at rest|data-at-rest|internal apfs|external apfs|encrypted volumes?|encryption on all|encrypt data/i, ["filevault"]],
+  [/filevault|full disk|data at rest|data-at-rest|internal apfs|external apfs|encrypted volumes?|encryption on all|encrypt data|enable encryption|encryption and key escrow/i, ["filevault"]],
   [/gatekeeper|notari[sz]|application control|approved software|signed apps?|software restriction|app store|identified developers/i, ["gatekeeper"]],
   [/system integrity protection|\bsip\b|authenticated root|secure boot|startup security|mobile file integrity|library validation|firmware password|recovery lock/i, ["sip"]],
   [/firewall default deny|application firewall|firewall enable|host firewall|inbound connection/i, ["firewall"]],
@@ -48,7 +92,7 @@ CHECK_PATTERNS = [
   [/screen saver|screensaver|screen lock|session lock|inactivity|automatic logout|ask for password/i, ["screen-lock"]],
   [/strong user authentication|user authentication|authentication hardening/i, ["screen-lock", "password-hints", "admin-users"]],
   [/secure device configuration|securely configure devices|secure configuration|hardening operating system configurations/i, ["sip", "firewall", "gatekeeper"]],
-  [/remote login|ssh disable|ssh service|remote administration|remote access|sshd_/i, ["remote-login"]],
+  [/remote login|ssh disable|ssh service|remote administration|sshd_/i, ["remote-login"]],
   [/remote apple events|\brae\b/i, ["remote-apple-events"]],
   [/guest account|guest login|guest access/i, ["guest-user"]],
   [/automatic login|autologin/i, ["automatic-login"]],
@@ -60,7 +104,7 @@ CHECK_PATTERNS = [
   [/icloud|apple id|platform syncing|cloud service|managed apple ids?|internet accounts/i, ["icloud"]],
   [/xprotect|malware protection|anti[- ]?virus|endpoint detection|edr|security software/i, ["xprotect", "edr-presence"]],
   [/file sharing|smbd|smb file|network shares?/i, ["file-sharing"]],
-  [/screen sharing|screensharing|remote desktop|ard/i, ["screen-sharing"]],
+  [/screen sharing|screensharing|remote desktop|apple remote desktop|\bard\b/i, ["screen-sharing"]],
   [/permitrootlogin|root login|root account|direct privileged authentication/i, ["ssh-root-login"]],
   [/administrator accounts?|admin accounts?|privileged users?|privileged access|least privilege|authorization control/i, ["admin-users"]],
   [/access control and authorization|access control|authori[sz]ation/i, ["admin-users"]],
@@ -82,8 +126,18 @@ ISM_ENDPOINT_GROUPS = [
 
 def not_macos_endpoint?(text, source_section)
   combined = "#{source_section} #{text}".downcase
-  combined.match?(/internet explorer|\.net framework|active directory|group policy|windows defender|microsoft windows/) ||
-    combined.match?(/internet-facing servers?|non-internet-facing servers?|server application hardening|database servers?|email gateways?|web application firewalls?/)
+  non_macos_patterns = [
+    /internet explorer|\.net framework|windows defender|microsoft windows|windows powershell|win32|constrained language mode/,
+    /microsoft[’']s recommended application blocklist|microsoft[’']s vulnerable driver blocklist/,
+    /active directory|group policy|microsoft ad ds|microsoft ad cs|microsoft ad fs|microsoft entra connect/,
+    /domain controllers?|certificate templates?|service principal names?|\bspns?\b|dcsync|sidhistory|sid filtering|forest trusts/,
+    /database servers?|email gateways?|web application firewalls?|cloud-only|cloud posture|baseline security templates/
+  ]
+  return true if non_macos_patterns.any? { |pattern| combined.match?(pattern) }
+
+  server_scope = combined.match?(/internet-facing servers?|non-internet-facing servers?|server applications?|server application hardening/)
+  workstation_scope = combined.match?(/workstations?|macs?|macos|endpoints?/)
+  server_scope && !workstation_scope
 end
 
 def require_file!(path, hint)
@@ -134,6 +188,39 @@ def match_checks(text)
   matches.uniq
 end
 
+def yes_no(value)
+  value ? "yes" : "no"
+end
+
+def enterprise_only_text?(text)
+  text.match?(/mdm|mobile device management|apple business manager|automated device enrol|admin console|edr|endpoint detection|managed apple id|key escrow|activation lock|identity provider|directory services|central(?:ly|ised|ized)|telemetry|documented|approved|formal|organisation|organization|phishing-resistant|multi-factor authentication/i)
+end
+
+def policy_levels_for(source_key:, source_id:, title:, source_section:, coverage_status:, check_ids:, text:)
+  return [] if coverage_status == "Not applicable"
+
+  combined = clean("#{source_key} #{source_id} #{title} #{source_section} #{text}")
+  levels = []
+  local_core = (check_ids & PERSONAL_CHECKS).any?
+  small_core = (check_ids & SMALL_BUSINESS_CHECKS).any?
+  enterprise_only = enterprise_only_text?(combined) || coverage_status == "Requires MDM/admin console"
+
+  if local_core && !enterprise_only
+    levels << POLICY_PERSONAL
+  end
+
+  if source_key == "CA-CCCS-BASELINE" || (small_core && source_key != "US-DISA-STIG")
+    levels << POLICY_SMALL_BUSINESS
+  end
+
+  unless source_key == "US-DISA-STIG"
+    levels << POLICY_ENTERPRISE
+  end
+
+  levels << POLICY_GOVERNMENT
+  levels.uniq
+end
+
 def classify(check_ids, text, source_section: nil, rule_data: nil)
   section = source_section.to_s.downcase
   return "Not applicable" if ["inherent", "permanent", "not applicable"].include?(section)
@@ -151,13 +238,23 @@ def classify(check_ids, text, source_section: nil, rule_data: nil)
   elsif combined.match?(/policy|document|approved|review|risk|incident response|training|awareness|supplier|procurement|process|report/i)
     "Manual review"
   else
-    "Unsupported yet"
+    "Planned check"
   end
 end
 
 def row(source_key:, jurisdiction:, agency:, source:, source_id:, title:, source_section:, source_count_scope:, text:, app_check_ids: nil, rule_data: nil, notes: nil)
   text = clean(text)
   app_check_ids ||= match_checks("#{source_id} #{title} #{text}")
+  coverage_status = classify(app_check_ids, "#{source_id} #{title} #{text}", source_section: source_section, rule_data: rule_data)
+  policy_levels = policy_levels_for(
+    source_key: source_key,
+    source_id: source_id,
+    title: title,
+    source_section: source_section,
+    coverage_status: coverage_status,
+    check_ids: app_check_ids,
+    text: text
+  )
   {
     "jurisdiction" => jurisdiction,
     "agency" => agency,
@@ -167,7 +264,12 @@ def row(source_key:, jurisdiction:, agency:, source:, source_id:, title:, source
     "title" => clean(title),
     "source_section" => clean(source_section),
     "source_count_scope" => source_count_scope,
-    "coverage_status" => classify(app_check_ids, "#{source_id} #{title} #{text}", source_section: source_section, rule_data: rule_data),
+    "coverage_status" => coverage_status,
+    "policy_levels" => policy_levels.join(";"),
+    "policy_home_personal" => yes_no(policy_levels.include?(POLICY_PERSONAL)),
+    "policy_small_business" => yes_no(policy_levels.include?(POLICY_SMALL_BUSINESS)),
+    "policy_enterprise_managed" => yes_no(policy_levels.include?(POLICY_ENTERPRISE)),
+    "policy_government_high_assurance" => yes_no(policy_levels.include?(POLICY_GOVERNMENT)),
     "app_check_ids" => app_check_ids.join(";"),
     "implementation_notes" => clean(notes),
     "source_url" => SOURCE_URLS.fetch(source_key),
@@ -357,21 +459,39 @@ def counts_by(rows, key)
 end
 
 def markdown_table(rows)
-  lines = ["| Source | Rows | Automated | Manual review | Requires MDM/admin console | Unsupported yet | Not applicable |", "|---|---:|---:|---:|---:|---:|---:|"]
+  lines = ["| Source | Rows | Automated | Manual review | Requires MDM/admin console | Planned check |", "|---|---:|---:|---:|---:|---:|"]
   rows.group_by { |r| r["source"] }.sort.each do |source, source_rows|
     statuses = counts_by(source_rows, "coverage_status")
-    lines << "| #{source} | #{source_rows.size} | #{statuses.fetch("Automated", 0)} | #{statuses.fetch("Manual review", 0)} | #{statuses.fetch("Requires MDM/admin console", 0)} | #{statuses.fetch("Unsupported yet", 0)} | #{statuses.fetch("Not applicable", 0)} |"
+    lines << "| #{source} | #{source_rows.size} | #{statuses.fetch("Automated", 0)} | #{statuses.fetch("Manual review", 0)} | #{statuses.fetch("Requires MDM/admin console", 0)} | #{statuses.fetch("Planned check", 0)} |"
   end
   lines.join("\n")
 end
 
-def write_summary(rows, app_checks)
+def policy_table(rows)
+  descriptions = {
+    POLICY_PERSONAL => "Core local checks that make sense for a personally managed Mac.",
+    POLICY_SMALL_BUSINESS => "Personal checks plus practical small-business administration, backup, access and security-tool review.",
+    POLICY_ENTERPRISE => "Managed Mac controls that can need MDM, central visibility, policy ownership or admin review.",
+    POLICY_GOVERNMENT => "All retained Mac endpoint rows, including high-assurance and STIG-style requirements."
+  }
+
+  lines = ["| Policy level | Rows | Intended use |", "|---|---:|---|"]
+  POLICY_LEVELS.each do |level|
+    count = rows.count { |row| row["policy_levels"].split(";").include?(level) }
+    lines << "| #{level} | #{count} | #{descriptions.fetch(level)} |"
+  end
+  lines.join("\n")
+end
+
+def write_summary(rows, app_checks, excluded_count)
   File.write(SUMMARY_MD, <<~MARKDOWN)
     # Five Eyes macOS Coverage Matrix
 
     Generated: #{Time.now.utc.iso8601}
 
-    This matrix is a research and implementation planning aid for Mac Harden Audit. It is intentionally scoped to macOS endpoint controls: local Mac settings, local evidence, MDM payloads or Mac-admin review items. It does not treat organisational, physical, personnel, application-development, cloud-only or network-infrastructure-only controls as Mac endpoint checks unless they produce Mac-local evidence.
+    This matrix is a research and implementation planning aid for Mac Harden Audit. It is intentionally scoped to macOS endpoint controls: local Mac settings, local evidence, MDM payloads or Mac-admin review items. It does not treat organisational, physical, personnel, application-development, cloud-only, Windows-only, server-application-only or network-infrastructure-only controls as Mac endpoint checks unless they produce Mac-local evidence.
+
+    The generator excluded #{excluded_count} source rows because they were marked inherent/not-applicable by the source profile or triaged as outside macOS endpoint posture.
 
     ## Current App Surface
 
@@ -383,13 +503,19 @@ def write_summary(rows, app_checks)
 
     #{markdown_table(rows)}
 
+    ## Policy Level Summary
+
+    Rows can map to more than one policy level because stricter environments inherit many practical endpoint expectations from simpler environments.
+
+    #{policy_table(rows)}
+
     ## Source Notes
 
     - Australia ASD/ACSC: ASD publishes ISM in OSCAL and Essential Eight resolved profiles. The generated matrix includes the Essential Eight ML3 resolved profile and a broader ISM endpoint-candidate subset from endpoint-relevant ISM guideline groups. These are not official macOS-only profiles, so every AU row still needs Mac-specific validation before it becomes a product requirement.
     - United Kingdom NCSC: UK NCSC publishes a macOS Device Security Guidance page and links configuration packs. The public macOS configuration-pack repository currently states that updated macOS packs are under review, so this matrix uses curated guidance rows from the live macOS guide.
     - United States NIST/DISA: mSCP provides the strongest machine-readable macOS rule source. The matrix includes `all_rules_macos_26.0` and `disa_stig_macos_26.0` from the local mSCP clone.
     - Canada CCCS: the CCCS baseline is not a Mac-only benchmark. Rows are the Mac endpoint-applicable baseline controls.
-    - New Zealand NZISM: NZISM is not currently available here as a Mac-only benchmark. Rows use the public NZISM topic/template pages and mark cloud-only template coverage separately.
+    - New Zealand NZISM: NZISM is not currently available here as a Mac-only benchmark. Rows use the public NZISM topic pages where they can produce Mac endpoint review items.
 
     ## Files
 
@@ -401,8 +527,7 @@ def write_summary(rows, app_checks)
     - `Automated`: the current app has a local check that can collect evidence for the row.
     - `Manual review`: the app can surface the item, but a person must confirm policy, business need, recoverability, approval or console state.
     - `Requires MDM/admin console`: the row usually needs MDM, identity, EDR, VPN or admin-console evidence rather than local-only proof.
-    - `Unsupported yet`: the row appears Mac endpoint-relevant but no current app check is mapped.
-    - `Not applicable`: the row is marked inherent/permanent/not applicable in the source profile, or is not a Mac endpoint control.
+    - `Planned check`: the row appears Mac endpoint-relevant, but the app does not yet have an automated check, manual-review workflow or admin-console evidence path mapped for it.
   MARKDOWN
 end
 
@@ -419,15 +544,20 @@ def main
   rows.concat(mscp_rows("US-NIST-MSCP", File.join(MSCP_BASELINES, "all_rules_macos_26.0.yaml"), "United States", "NIST", "NIST macOS Security Compliance Project all_rules_macos_26.0"))
   rows.concat(mscp_rows("US-DISA-STIG", File.join(MSCP_BASELINES, "disa_stig_macos_26.0.yaml"), "United States", "DISA", "DISA STIG macOS 26.0 via mSCP"))
   rows.concat(curated_rows)
+  source_row_count = rows.size
+  rows = rows.reject { |r| r["coverage_status"] == "Not applicable" || r["policy_levels"].empty? }
+  excluded_count = source_row_count - rows.size
 
   write_csv(rows)
-  write_summary(rows, checks)
+  write_summary(rows, checks, excluded_count)
 
   puts "Wrote #{MATRIX_CSV}"
   puts "Wrote #{SUMMARY_MD}"
   puts "Rows: #{rows.size}"
+  puts "Excluded non-macOS/not-applicable rows: #{excluded_count}"
   counts_by(rows, "source").each { |source, count| puts "#{count}\t#{source}" }
   counts_by(rows, "coverage_status").each { |status, count| puts "#{count}\t#{status}" }
+  POLICY_LEVELS.each { |level| puts "#{rows.count { |row| row["policy_levels"].split(";").include?(level) }}\t#{level}" }
 end
 
 main if $PROGRAM_NAME == __FILE__

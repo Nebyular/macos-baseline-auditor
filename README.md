@@ -86,19 +86,19 @@ The interface uses native SwiftUI macOS controls, sidebars, toolbars, system sym
 
 Version 0.1 is not a complete implementation of every public macOS benchmark rule. It is a focused first pass of 25 automated/local checks plus manual-review findings.
 
-The intended complete scope is macOS-only:
+The intended complete scope is macOS-only. Rows that are Windows-only, server-application-only, cloud-only, network-infrastructure-only, or source-marked inherent/not-applicable are excluded from the user-facing matrix.
 
-- ASD Essential Eight ML3 OSCAL resolved profile: 123 source controls triaged for Mac endpoint applicability
-- ASD ISM endpoint candidate groups: 612 source controls from endpoint-relevant ISM OSCAL groups
-- US NIST mSCP `all_rules_macos_26.0`: 333 macOS source rules
-- US DISA STIG `disa_stig_macos_26.0` through mSCP: 160 macOS source rules
+- ASD Essential Eight ML3 OSCAL resolved profile: 109 source controls triaged for Mac endpoint applicability
+- ASD ISM endpoint candidate groups: 534 source controls from endpoint-relevant ISM OSCAL groups
+- US NIST mSCP `all_rules_macos_26.0`: 260 macOS source rules
+- US DISA STIG `disa_stig_macos_26.0` through mSCP: 159 macOS source rules
 - UK NCSC macOS Device Security Guidance: 15 curated macOS guidance rows
 - Canada CCCS baseline controls: 11 Mac endpoint-applicable baseline rows
-- NZISM: 9 public topic/template rows that can produce Mac endpoint review items
+- NZISM: 8 public topic rows that can produce Mac endpoint review items
 
 Controls outside macOS endpoint posture are out of scope unless they produce a Mac-local setting, local evidence point, MDM payload, or manual Mac-admin review item.
 
-The working matrix is in `docs/five-eyes-macos-coverage-matrix.csv`, with a readable summary in `docs/five-eyes-macos-coverage-matrix.md`.
+The working matrix is in `docs/five-eyes-macos-coverage-matrix.csv`, with a readable summary in `docs/five-eyes-macos-coverage-matrix.md`. The CSV includes policy-level columns for Home / personal use, Small business, Enterprise managed, and Government / high assurance. `Planned check` means the row is Mac-relevant, but the app does not yet have an automated check, manual-review workflow, or admin-console evidence path mapped for it.
 
 ## Current Checks
 
