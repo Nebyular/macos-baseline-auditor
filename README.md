@@ -88,12 +88,17 @@ Version 0.1 is not a complete implementation of every public macOS benchmark rul
 
 The intended complete scope is macOS-only:
 
+- ASD Essential Eight ML3 OSCAL resolved profile: 123 source controls triaged for Mac endpoint applicability
+- ASD ISM endpoint candidate groups: 612 source controls from endpoint-relevant ISM OSCAL groups
 - US NIST mSCP `all_rules_macos_26.0`: 333 macOS source rules
 - US DISA STIG `disa_stig_macos_26.0` through mSCP: 160 macOS source rules
-- UK NCSC macOS Device Security Guidance: macOS platform guidance and recommended settings
-- ASD/ACSC, Canada CCCS and NZISM: only the control families that are actually applicable to a macOS endpoint
+- UK NCSC macOS Device Security Guidance: 15 curated macOS guidance rows
+- Canada CCCS baseline controls: 11 Mac endpoint-applicable baseline rows
+- NZISM: 9 public topic/template rows that can produce Mac endpoint review items
 
 Controls outside macOS endpoint posture are out of scope unless they produce a Mac-local setting, local evidence point, MDM payload, or manual Mac-admin review item.
+
+The working matrix is in `docs/five-eyes-macos-coverage-matrix.csv`, with a readable summary in `docs/five-eyes-macos-coverage-matrix.md`.
 
 ## Current Checks
 

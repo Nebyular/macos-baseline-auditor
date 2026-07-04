@@ -22,6 +22,27 @@ enum CheckCatalog {
             note: "These are the checks the app currently validates or sends to manual review."
         ),
         MacOSCoverageSource(
+            title: "ASD Essential Eight ML3 OSCAL",
+            scope: "Mac endpoint applicability triage",
+            sourceItems: "123",
+            status: "Partial",
+            note: "Rows are tracked in the Five Eyes matrix; not all E8 profile controls are Mac endpoint controls."
+        ),
+        MacOSCoverageSource(
+            title: "ASD ISM endpoint candidates",
+            scope: "Selected Mac-relevant ISM groups",
+            sourceItems: "612",
+            status: "Partial",
+            note: "Derived from ISM OSCAL endpoint, media, hardening, management, assurance, networking, crypto and transfer groups."
+        ),
+        MacOSCoverageSource(
+            title: "UK NCSC macOS Device Security Guidance",
+            scope: "macOS platform guidance",
+            sourceItems: "15",
+            status: "Partial",
+            note: "Curated from the live macOS guidance because updated macOS configuration packs are under review upstream."
+        ),
+        MacOSCoverageSource(
             title: "US NIST mSCP all_rules_macos_26.0",
             scope: "macOS-specific source rules",
             sourceItems: "333",
@@ -36,18 +57,18 @@ enum CheckCatalog {
             note: "High-assurance environments should track each STIG rule as automated, manual, not applicable or unsupported."
         ),
         MacOSCoverageSource(
-            title: "UK NCSC macOS Device Security Guidance",
-            scope: "macOS platform guidance",
-            sourceItems: "Guide sections",
+            title: "Canada CCCS Baseline",
+            scope: "Mac endpoint-applicable baseline rows",
+            sourceItems: "11",
             status: "Partial",
-            note: "The app maps current checks to the macOS guide; NCSC configuration packs are under review upstream."
+            note: "CCCS does not publish a Mac-only benchmark; the matrix tracks Mac-relevant baseline controls."
         ),
         MacOSCoverageSource(
-            title: "ASD/ACSC, Canada CCCS and NZISM",
-            scope: "macOS-applicable endpoint controls",
-            sourceItems: "Control-family mappings",
-            status: "Mapped",
-            note: "No current public Mac-only benchmark was found for these; only Mac endpoint-relevant controls are mapped."
+            title: "NZISM topics and templates",
+            scope: "Mac endpoint-applicable topic rows",
+            sourceItems: "9",
+            status: "Partial",
+            note: "NZISM does not publish a Mac-only benchmark here; the matrix tracks public topic/template rows."
         )
     ]
 
