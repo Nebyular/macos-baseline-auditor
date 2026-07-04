@@ -6,6 +6,8 @@ enum CheckCatalog {
         "ASD ISM: host hardening, patching, authentication, logging, privileged access and data-at-rest control families.",
         "CIS macOS Benchmarks and CIS Controls: prescriptive macOS secure configuration recommendations and prioritised safeguards for reducing common endpoint risk.",
         "US NIST SP 800-53 Rev. 5: federal security and privacy control families for access control, configuration management, system integrity, media protection and communications protection.",
+        "US NIST macOS Security Compliance Project (mSCP): macOS implementation guidance, configuration profiles and compliance scripts derived from NIST control baselines.",
+        "US DISA STIG: defence and high-assurance macOS hardening content supported through mSCP where a STIG-aligned profile is required.",
         "UK NCSC macOS Device Security Guidance v2.1: macOS deployment, essential controls, malware protection, network access and iCloud restrictions.",
         "Canada CCCS Baseline Cyber Security Controls: patching, security software, secure configuration, strong authentication, backup/encryption, mobility, perimeter defences and access control.",
         "NZISM: New Zealand government information security controls for operating system hardening, access control, patching, malicious code protection and cryptographic protection."
@@ -13,6 +15,37 @@ enum CheckCatalog {
 
     static func mapping(_ standard: Standard, _ control: String, _ expectation: String) -> StandardMapping {
         StandardMapping(standard: standard, control: control, expectation: expectation)
+    }
+
+    static func expandedMappings(_ mappings: [StandardMapping]) -> [StandardMapping] {
+        var expanded: [StandardMapping] = []
+        var seen = Set<String>()
+
+        func append(_ mapping: StandardMapping) {
+            let key = "\(mapping.standard.rawValue)|\(mapping.control)"
+            if seen.insert(key).inserted {
+                expanded.append(mapping)
+            }
+        }
+
+        for mapping in mappings {
+            append(mapping)
+
+            guard mapping.standard == .usNIST else { continue }
+
+            append(StandardMapping(
+                standard: .usMSCP,
+                control: "mSCP / \(mapping.control)",
+                expectation: "Use the macOS Security Compliance Project implementation guidance for this NIST control family. \(mapping.expectation)"
+            ))
+            append(StandardMapping(
+                standard: .usDISASTIG,
+                control: "DISA STIG / \(mapping.control)",
+                expectation: "Apply the macOS STIG-aligned baseline where defence or high-assurance policy requires it. \(mapping.expectation)"
+            ))
+        }
+
+        return expanded
     }
 
     static func shellArtifact(_ title: String, _ body: String) -> RemediationArtifact {
@@ -884,6 +917,7 @@ enum CheckCatalog {
                 mapping(.asdEssentialEight, "Regular backups", "Maintain backups that support recovery."),
                 mapping(.asdISM, "Backups", "Back up important data and test restoration."),
                 mapping(.cis, "Time Machine", "Configure backups where required."),
+                mapping(.usNIST, "CP-09 / CP-10", "Back up system-level and user-level information and support recovery after disruption."),
                 mapping(.canadaCCCS, "3.7 Backup and Encrypt Data", "Back up and encrypt important data."),
                 mapping(.nzISM, "Backups", "Maintain recoverable backups.")
             ],
@@ -1094,4 +1128,20 @@ struct AuditDefinition: Identifiable, Sendable {
     let commands: [String]
     let mappings: [StandardMapping]
     let run: @Sendable (Shell) async -> CheckResult
+
+    init(
+        id: String,
+        title: String,
+        category: CheckCategory,
+        commands: [String],
+        mappings: [StandardMapping],
+        run: @escaping @Sendable (Shell) async -> CheckResult
+    ) {
+        self.id = id
+        self.title = title
+        self.category = category
+        self.commands = commands
+        self.mappings = CheckCatalog.expandedMappings(mappings)
+        self.run = run
+    }
 }

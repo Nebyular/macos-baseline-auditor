@@ -6,6 +6,8 @@ enum Standard: String, CaseIterable, Identifiable, Codable, Sendable {
     case asdISM = "ASD ISM"
     case cis = "CIS macOS Benchmark"
     case usNIST = "US NIST SP 800-53"
+    case usMSCP = "US NIST mSCP"
+    case usDISASTIG = "US DISA STIG"
     case ukNCSC = "UK NCSC macOS"
     case canadaCCCS = "Canada CCCS Baseline"
     case nzISM = "NZISM"
@@ -18,6 +20,8 @@ enum Standard: String, CaseIterable, Identifiable, Codable, Sendable {
         case .asdISM: "ASD ISM"
         case .cis: "CIS"
         case .usNIST: "NIST"
+        case .usMSCP: "mSCP"
+        case .usDISASTIG: "DISA STIG"
         case .ukNCSC: "UK NCSC"
         case .canadaCCCS: "CCCS"
         case .nzISM: "NZISM"
@@ -30,6 +34,8 @@ enum Standard: String, CaseIterable, Identifiable, Codable, Sendable {
         case .asdISM: Color(red: 0.13, green: 0.48, blue: 0.36)
         case .cis: Color(red: 0.10, green: 0.42, blue: 0.78)
         case .usNIST: Color(red: 0.16, green: 0.30, blue: 0.76)
+        case .usMSCP: Color(red: 0.09, green: 0.42, blue: 0.68)
+        case .usDISASTIG: Color(red: 0.23, green: 0.38, blue: 0.58)
         case .ukNCSC: Color(red: 0.46, green: 0.23, blue: 0.67)
         case .canadaCCCS: Color(red: 0.72, green: 0.12, blue: 0.18)
         case .nzISM: Color(red: 0.63, green: 0.23, blue: 0.18)

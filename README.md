@@ -5,6 +5,8 @@ Mac Harden Audit is a local SwiftUI macOS compliance checker for practical works
 - ASD Essential Eight
 - ASD Information Security Manual control families
 - US NIST SP 800-53 control families
+- US NIST macOS Security Compliance Project (mSCP)
+- US DISA STIG macOS-aligned hardening via mSCP
 - UK NCSC macOS Device Security Guidance
 - Canadian Centre for Cyber Security baseline controls
 - New Zealand NZISM control families
@@ -71,6 +73,8 @@ The interface uses native SwiftUI macOS controls, sidebars, toolbars, system sym
 - ASD Information Security Manual: https://www.cyber.gov.au/business-government/asds-cyber-security-frameworks/ism
 - CIS Benchmarks: https://www.cisecurity.org/cis-benchmarks
 - US NIST SP 800-53 Rev. 5: https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final
+- US NIST macOS Security Compliance Project: https://github.com/usnistgov/macos_security
+- US DISA STIG support through mSCP: https://github.com/usnistgov/macos_security
 - UK NCSC macOS Device Security Guidance: https://www.ncsc.gov.uk/collection/device-security-guidance/platform-guides/macos
 - UK NCSC Device Security Guidance Configuration Packs: https://github.com/ukncsc/Device-Security-Guidance-Configuration-Packs
 - Canadian Centre for Cyber Security Baseline Cyber Security Controls: https://www.cyber.gc.ca/en/guidance/baseline-cyber-security-controls-small-and-medium-organizations
