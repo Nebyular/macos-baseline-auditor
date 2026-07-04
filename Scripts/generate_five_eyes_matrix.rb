@@ -124,20 +124,84 @@ ISM_ENDPOINT_GROUPS = [
   "Guidelines for data transfers"
 ].freeze
 
+NON_HARDENING_SECTION_PATTERNS = [
+  /cyber security incidents/i,
+  /Guidelines for personnel security/i,
+  /Guidelines for enterprise mobility/i,
+  /Guidelines for information technology equipment/i,
+  /Guidelines for security assurance/i,
+  /Guidelines for networking/i,
+  /Guidelines for cryptography/i,
+  /Guidelines for system hardening > User application hardening/i,
+  /Guidelines for system hardening > Virtualisation hardening/i,
+  /Guidelines for system hardening > Operating system hardening > (?:PowerShell|Command Shell)/i,
+  /Guidelines for system hardening > Operating system hardening > (?:Operating system selection|Standard Operating Environments)/i,
+  /Guidelines for system management > System administration/i,
+  /(?:management|usage|monitoring|preservation) policy/i,
+  /processes? and procedures/i,
+  /personnel awareness/i,
+  /network documentation/i,
+  /maintenance or repairs/i,
+  /saniti[sz]ation and destruction/i,
+  /media destruction/i,
+  /media disposal/i,
+  /media saniti[sz]ation/i,
+  /Guidelines for media > Media usage > (?:Classifying media|Reclassifying media|Handling media|Labelling media|Removable media register|Sanitising media before first use)/i,
+  /classifying it equipment/i,
+  /service continuity for online services/i,
+  /cryptographic fundamentals/i,
+  /transitioning to post-quantum cryptography/i,
+  /data transfers/i
+].freeze
+
+NON_HARDENING_TEXT_PATTERNS = [
+  /out of scope supplemental/i,
+  /approved configurations? .* developed, implemented and maintained/i,
+  /(?:policy|plan|documentation) is developed, implemented and maintained/i,
+  /processes?, and supporting .* procedures, are developed, implemented and maintained/i,
+  /procedures are developed, implemented and maintained/i,
+  /incident response plan/i,
+  /cyber security incidents? (?:are )?reported/i,
+  /personnel are advised/i,
+  /training|awareness|supplier|procurement|tender documentation/i,
+  /risk management|govern, communicate|business impact/i,
+  /cloud service providers|online services/i,
+  /capacity and availability|denial-of-service/i,
+  /doctrine and policy/i,
+  /transition plan/i,
+  /development and procurement/i,
+  /manually importing|manually exporting|manual import|manual export/i,
+  /physical(?:ly)? transferred|security briefcase/i,
+  /off site|off-site/i,
+  /saniti[sz]ation processes|destruction processes|disposal processes/i
+].freeze
+
 def not_macos_endpoint?(text, source_section)
   combined = "#{source_section} #{text}".downcase
   non_macos_patterns = [
     /internet explorer|\.net framework|windows defender|microsoft windows|windows powershell|win32|constrained language mode/,
+    /powershell/,
+    /credential guard|local security authority|memory integrity functionality|attack surface reduction|early launch antimalware|trusted boot|measured boot/,
     /microsoft[’']s recommended application blocklist|microsoft[’']s vulnerable driver blocklist/,
     /active directory|group policy|microsoft ad ds|microsoft ad cs|microsoft ad fs|microsoft entra connect/,
     /domain controllers?|certificate templates?|service principal names?|\bspns?\b|dcsync|sidhistory|sid filtering|forest trusts/,
-    /database servers?|email gateways?|web application firewalls?|cloud-only|cloud posture|baseline security templates/
+    /critical servers?|high-value servers?|database servers?|email gateways?|web application firewalls?|cloud-only|cloud posture|baseline security templates/
   ]
   return true if non_macos_patterns.any? { |pattern| combined.match?(pattern) }
 
   server_scope = combined.match?(/internet-facing servers?|non-internet-facing servers?|server applications?|server application hardening/)
   workstation_scope = combined.match?(/workstations?|macs?|macos|endpoints?/)
   server_scope && !workstation_scope
+end
+
+def non_hardening_process?(text, source_section, rule_data)
+  return false if rule_data.is_a?(Hash) && !rule_data.empty?
+
+  section = source_section.to_s
+  combined = clean("#{source_section} #{text}")
+  return true if NON_HARDENING_SECTION_PATTERNS.any? { |pattern| section.match?(pattern) }
+
+  NON_HARDENING_TEXT_PATTERNS.any? { |pattern| combined.match?(pattern) }
 end
 
 def require_file!(path, hint)
@@ -226,7 +290,9 @@ def classify(check_ids, text, source_section: nil, rule_data: nil)
   return "Not applicable" if ["inherent", "permanent", "not applicable"].include?(section)
 
   combined = clean(text)
+  return "Not applicable" if combined.match?(/out of scope supplemental/i)
   return "Not applicable" if not_macos_endpoint?(combined, source_section)
+  return "Not applicable" if non_hardening_process?(combined, source_section, rule_data)
 
   return "Requires MDM/admin console" if (check_ids & APP_CHECK_MDM).any?
   return "Manual review" if (check_ids & APP_CHECK_REVIEW_ONLY).any?
@@ -235,7 +301,7 @@ def classify(check_ids, text, source_section: nil, rule_data: nil)
   has_mobileconfig = rule_data.is_a?(Hash) && rule_data.key?("mobileconfig_info")
   if has_mobileconfig || combined.match?(/mdm|configuration profile|managed setting|declarative device management|admin console/i)
     "Requires MDM/admin console"
-  elsif combined.match?(/policy|document|approved|review|risk|incident response|training|awareness|supplier|procurement|process|report/i)
+  elsif combined.match?(/approved|review|business requirement|restore-tested|central(?:ly|ised|ized)|console|exception/i)
     "Manual review"
   else
     "Planned check"
@@ -392,7 +458,6 @@ def curated_rows
   end
 
   ca = [
-    ["CA-BC-3.1", "Incident response evidence", "3.1 Develop an Incident Response Plan", "Maintain evidence sources needed to investigate and respond to cyber security incidents."],
     ["CA-BC-3.2", "Patch operating systems and applications", "3.2 Automatically Patch Operating Systems and Applications", "Automatically patch operating systems and applications wherever possible."],
     ["CA-BC-3.3", "Security software", "3.3 Enable Security Software", "Enable and maintain anti-malware or endpoint security software."],
     ["CA-BC-3.4", "Secure device configuration", "3.4 Securely Configure Devices", "Securely configure devices and reduce unnecessary functionality."],
@@ -400,7 +465,6 @@ def curated_rows
     ["CA-BC-3.7", "Backup and encrypt data", "3.7 Backup and Encrypt Data", "Back up and encrypt important data."],
     ["CA-BC-3.8", "Secure mobility", "3.8 Secure Mobility", "Secure remote and mobile access to organisational services."],
     ["CA-BC-3.9", "Basic perimeter defences", "3.9 Establish Basic Perimeter Defences", "Use endpoint and network defences to restrict unsolicited access."],
-    ["CA-BC-3.10", "Cloud and outsourced IT services", "3.10 Secure Cloud and Outsourced IT Services", "Assess and control cloud services that can store organisational data."],
     ["CA-BC-3.12", "Access control and authorization", "3.12 Implement Access Control and Authorization", "Restrict administrative access and remove access when no longer required."],
     ["CA-BC-3.13", "Secure portable media", "3.13 Secure Portable Media", "Limit portable media and require encryption and asset control where used."]
   ]
@@ -419,15 +483,9 @@ def curated_rows
   end
 
   nz = [
-    ["NZISM-TOPIC-ASSET", "Asset management", "Information security topics", "Know what data and systems the organisation manages and what business need they support."],
     ["NZISM-TOPIC-AUTH", "Authentication", "Information security topics", "Verify user or process identity before access is granted."],
-    ["NZISM-TOPIC-IAM", "Identity and access management", "Information security topics", "Ensure only authorised users or systems can access data or services."],
-    ["NZISM-TOPIC-INCIDENT", "Incident management", "Information security topics", "Use activities that minimise immediate and long-term business impact of security incidents."],
     ["NZISM-TOPIC-LOGGING", "Logging", "Information security topics", "Collect network and device activity data for security purposes."],
-    ["NZISM-TOPIC-RISK", "Risk management", "Information security topics", "Govern, communicate and make decisions about risk."],
-    ["NZISM-TOPIC-VULN", "Vulnerability management", "Information security topics", "Keep systems protected throughout their lifecycle."],
-    ["NZISM-TOPIC-ZT", "Zero trust", "Information security topics", "Continuously earn trust based on identity, context and activity."],
-    ["NZISM-BST-CLOUD", "Baseline security templates", "NZISM baseline security templates", "Templates assist agencies in understanding cloud security posture; not a Mac endpoint benchmark."]
+    ["NZISM-TOPIC-VULN", "Vulnerability management", "Information security topics", "Keep systems protected throughout their lifecycle."]
   ]
   nz.each do |id, title, section, text|
     rows << row(
@@ -438,9 +496,9 @@ def curated_rows
       source_id: id,
       title: title,
       source_section: section,
-      source_count_scope: "Curated NZISM topic/template row",
+      source_count_scope: "Curated NZISM hardening topic row",
       text: text,
-      notes: id == "NZISM-BST-CLOUD" ? "Cloud posture item; included to show why it is not Mac endpoint scope." : nil
+      notes: nil
     )
   end
 
@@ -471,11 +529,11 @@ def policy_table(rows)
   descriptions = {
     POLICY_PERSONAL => "Core local checks that make sense for a personally managed Mac.",
     POLICY_SMALL_BUSINESS => "Personal checks plus practical small-business administration, backup, access and security-tool review.",
-    POLICY_ENTERPRISE => "Managed Mac controls that can need MDM, central visibility, policy ownership or admin review.",
+    POLICY_ENTERPRISE => "Managed Mac controls that can need MDM, central visibility, management ownership or admin review.",
     POLICY_GOVERNMENT => "All retained Mac endpoint rows, including high-assurance and STIG-style requirements."
   }
 
-  lines = ["| Policy level | Rows | Intended use |", "|---|---:|---|"]
+  lines = ["| Environment level | Rows | Intended use |", "|---|---:|---|"]
   POLICY_LEVELS.each do |level|
     count = rows.count { |row| row["policy_levels"].split(";").include?(level) }
     lines << "| #{level} | #{count} | #{descriptions.fetch(level)} |"
@@ -489,9 +547,9 @@ def write_summary(rows, app_checks, excluded_count)
 
     Generated: #{Time.now.utc.iso8601}
 
-    This matrix is a research and implementation planning aid for Mac Harden Audit. It is intentionally scoped to macOS endpoint controls: local Mac settings, local evidence, MDM payloads or Mac-admin review items. It does not treat organisational, physical, personnel, application-development, cloud-only, Windows-only, server-application-only or network-infrastructure-only controls as Mac endpoint checks unless they produce Mac-local evidence.
+    This matrix is a research and implementation planning aid for Mac Harden Audit. It is intentionally scoped to macOS hardening controls: local Mac settings, local evidence, MDM payloads or Mac-admin console checks. It does not treat organisational, physical, personnel, application-development, cloud-only, Windows-only, server-application-only, network-infrastructure-only or policy/process-only controls as Mac hardening checks unless they produce a concrete Mac-local hardening state.
 
-    The generator excluded #{excluded_count} source rows because they were marked inherent/not-applicable by the source profile or triaged as outside macOS endpoint posture.
+    The generator excluded #{excluded_count} source rows because they were marked inherent/not-applicable by the source profile or triaged as outside macOS hardening posture.
 
     ## Current App Surface
 
@@ -503,19 +561,19 @@ def write_summary(rows, app_checks, excluded_count)
 
     #{markdown_table(rows)}
 
-    ## Policy Level Summary
+    ## Environment Level Summary
 
-    Rows can map to more than one policy level because stricter environments inherit many practical endpoint expectations from simpler environments.
+    Rows can map to more than one app environment level because stricter environments inherit many practical endpoint-hardening expectations from simpler environments.
 
     #{policy_table(rows)}
 
     ## Source Notes
 
-    - Australia ASD/ACSC: ASD publishes ISM in OSCAL and Essential Eight resolved profiles. The generated matrix includes the Essential Eight ML3 resolved profile and a broader ISM endpoint-candidate subset from endpoint-relevant ISM guideline groups. These are not official macOS-only profiles, so every AU row still needs Mac-specific validation before it becomes a product requirement.
+    - Australia ASD/ACSC: ASD publishes ISM in OSCAL and Essential Eight resolved profiles. The generated matrix includes hardening-relevant rows from the Essential Eight ML3 resolved profile and a broader ISM endpoint-candidate subset. Organisational policy, incident handling, disposal, documentation and process-only rows are excluded.
     - United Kingdom NCSC: UK NCSC publishes a macOS Device Security Guidance page and links configuration packs. The public macOS configuration-pack repository currently states that updated macOS packs are under review, so this matrix uses curated guidance rows from the live macOS guide.
     - United States NIST/DISA: mSCP provides the strongest machine-readable macOS rule source. The matrix includes `all_rules_macos_26.0` and `disa_stig_macos_26.0` from the local mSCP clone.
     - Canada CCCS: the CCCS baseline is not a Mac-only benchmark. Rows are the Mac endpoint-applicable baseline controls.
-    - New Zealand NZISM: NZISM is not currently available here as a Mac-only benchmark. Rows use the public NZISM topic pages where they can produce Mac endpoint review items.
+    - New Zealand NZISM: NZISM is not currently available here as a Mac-only benchmark. Rows use only public NZISM topic pages that map to Mac hardening themes such as authentication, logging and vulnerability management.
 
     ## Files
 
@@ -525,7 +583,7 @@ def write_summary(rows, app_checks, excluded_count)
     ## Status Meanings
 
     - `Automated`: the current app has a local check that can collect evidence for the row.
-    - `Manual review`: the app can surface the item, but a person must confirm policy, business need, recoverability, approval or console state.
+    - `Manual review`: the row is a technical Mac-hardening item, but a person must confirm local state, recoverability, exception need, or admin-console evidence.
     - `Requires MDM/admin console`: the row usually needs MDM, identity, EDR, VPN or admin-console evidence rather than local-only proof.
     - `Planned check`: the row appears Mac endpoint-relevant, but the app does not yet have an automated check, manual-review workflow or admin-console evidence path mapped for it.
   MARKDOWN

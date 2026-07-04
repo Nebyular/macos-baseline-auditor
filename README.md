@@ -86,19 +86,19 @@ The interface uses native SwiftUI macOS controls, sidebars, toolbars, system sym
 
 Version 0.1 is not a complete implementation of every public macOS benchmark rule. It is a focused first pass of 25 automated/local checks plus manual-review findings.
 
-The intended complete scope is macOS-only. Rows that are Windows-only, server-application-only, cloud-only, network-infrastructure-only, or source-marked inherent/not-applicable are excluded from the user-facing matrix.
+The intended complete scope is macOS-hardening only. Rows that are policy/process-only, Windows-only, server-application-only, cloud-only, network-infrastructure-only, or source-marked inherent/not-applicable are excluded from the user-facing matrix.
 
-- ASD Essential Eight ML3 OSCAL resolved profile: 109 source controls triaged for Mac endpoint applicability
-- ASD ISM endpoint candidate groups: 534 source controls from endpoint-relevant ISM OSCAL groups
-- US NIST mSCP `all_rules_macos_26.0`: 260 macOS source rules
+- ASD Essential Eight ML3 OSCAL resolved profile: 43 source controls triaged for Mac hardening applicability
+- ASD ISM endpoint candidate groups: 119 source controls from hardening-relevant ISM OSCAL groups
+- US NIST mSCP `all_rules_macos_26.0`: 259 macOS source rules
 - US DISA STIG `disa_stig_macos_26.0` through mSCP: 159 macOS source rules
 - UK NCSC macOS Device Security Guidance: 15 curated macOS guidance rows
-- Canada CCCS baseline controls: 11 Mac endpoint-applicable baseline rows
-- NZISM: 8 public topic rows that can produce Mac endpoint review items
+- Canada CCCS baseline controls: 9 Mac hardening baseline rows
+- NZISM: 3 public topic rows that map to Mac hardening themes
 
-Controls outside macOS endpoint posture are out of scope unless they produce a Mac-local setting, local evidence point, MDM payload, or manual Mac-admin review item.
+Controls outside macOS hardening posture are out of scope unless they produce a Mac-local setting, local evidence point, MDM payload, or Mac-admin console evidence item.
 
-The working matrix is in `docs/five-eyes-macos-coverage-matrix.csv`, with a readable summary in `docs/five-eyes-macos-coverage-matrix.md`. The CSV includes policy-level columns for Home / personal use, Small business, Enterprise managed, and Government / high assurance. `Planned check` means the row is Mac-relevant, but the app does not yet have an automated check, manual-review workflow, or admin-console evidence path mapped for it.
+The working matrix is in `docs/five-eyes-macos-coverage-matrix.csv`, with a readable summary in `docs/five-eyes-macos-coverage-matrix.md`. The CSV includes environment columns for Home / personal use, Small business, Enterprise managed, and Government / high assurance. `Planned check` means the row is Mac-hardening relevant, but the app does not yet have an automated check, manual-review workflow, or admin-console evidence path mapped for it.
 
 ## Current Checks
 

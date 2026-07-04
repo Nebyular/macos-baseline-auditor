@@ -24,16 +24,16 @@ enum CheckCatalog {
         MacOSCoverageSource(
             title: "ASD Essential Eight ML3 OSCAL",
             scope: "Mac endpoint applicability triage",
-            sourceItems: "109",
+            sourceItems: "43",
             status: "Partial",
-            note: "Rows are tracked in the Five Eyes matrix after Windows, server-only and source-not-applicable controls are excluded."
+            note: "Rows are tracked after filtering to technical macOS hardening controls and excluding policy, process, Windows and server-only controls."
         ),
         MacOSCoverageSource(
             title: "ASD ISM endpoint candidates",
-            scope: "Selected Mac-relevant ISM groups",
-            sourceItems: "534",
+            scope: "Selected Mac hardening ISM rows",
+            sourceItems: "119",
             status: "Partial",
-            note: "Derived from ISM OSCAL endpoint, media, hardening, management, assurance, networking, crypto and transfer groups after Mac-scope filtering."
+            note: "Derived from ISM OSCAL rows that map to concrete Mac settings, MDM payloads, authentication, patching, encryption, backup or endpoint evidence."
         ),
         MacOSCoverageSource(
             title: "UK NCSC macOS Device Security Guidance",
@@ -45,7 +45,7 @@ enum CheckCatalog {
         MacOSCoverageSource(
             title: "US NIST mSCP all_rules_macos_26.0",
             scope: "macOS-specific source rules",
-            sourceItems: "260",
+            sourceItems: "259",
             status: "Partial",
             note: "Use as the main backlog for complete macOS rule representation; source-inherent and not-applicable rules are excluded from the user-facing matrix."
         ),
@@ -59,16 +59,16 @@ enum CheckCatalog {
         MacOSCoverageSource(
             title: "Canada CCCS Baseline",
             scope: "Mac endpoint-applicable baseline rows",
-            sourceItems: "11",
+            sourceItems: "9",
             status: "Partial",
-            note: "CCCS does not publish a Mac-only benchmark; the matrix tracks Mac-relevant baseline controls."
+            note: "CCCS does not publish a Mac-only benchmark; the matrix tracks baseline controls that map to Mac hardening evidence."
         ),
         MacOSCoverageSource(
-            title: "NZISM topics and templates",
-            scope: "Mac endpoint-applicable topic rows",
-            sourceItems: "8",
+            title: "NZISM hardening topics",
+            scope: "Mac hardening topic rows",
+            sourceItems: "3",
             status: "Partial",
-            note: "NZISM does not publish a Mac-only benchmark here; the matrix tracks public topic rows that can produce Mac endpoint review items."
+            note: "NZISM does not publish a Mac-only benchmark here; the matrix keeps only authentication, logging and vulnerability-management themes."
         )
     ]
 
