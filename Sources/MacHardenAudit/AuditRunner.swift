@@ -356,6 +356,12 @@ final class AuditRunner: ObservableObject {
 
         lines.append(contentsOf: CheckCatalog.sources.map { "- \($0)" })
         lines.append("")
+        lines.append("## macOS-only coverage scope")
+        lines.append("")
+        for source in CheckCatalog.macOSCoverage {
+            lines.append("- \(source.title): \(source.sourceItems) \(source.scope.lowercased()) - \(source.status). \(source.note)")
+        }
+        lines.append("")
         lines.append("## Results")
         lines.append("")
 
@@ -453,6 +459,8 @@ final class AuditRunner: ObservableObject {
             <div class="metric"><strong>\(counts[.needsReview] ?? 0)</strong><br>Needs review</div>
             <div class="metric"><strong>\(policyAdjustedResults.filter(\.requiresAdmin).count)</strong><br>Admin/deep checks</div>
           </div>
+          <h2>macOS-only coverage scope</h2>
+          <ul>\(CheckCatalog.macOSCoverage.map { "<li><strong>\(escape($0.title))</strong>: \(escape($0.sourceItems)) \(escape($0.scope.lowercased())) - \(escape($0.status)). \(escape($0.note))</li>" }.joined())</ul>
           \(findingRows)
         </body>
         </html>

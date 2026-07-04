@@ -2,15 +2,53 @@ import Foundation
 
 enum CheckCatalog {
     static let sources = [
-        "ASD Essential Eight: baseline mitigation strategies and maturity model mapping to patching, application control, macro hardening, privilege restriction, MFA and backups.",
-        "ASD ISM: host hardening, patching, authentication, logging, privileged access and data-at-rest control families.",
+        "ASD Essential Eight: macOS-applicable mitigation mapping to patching, application control, privilege restriction, MFA-adjacent identity controls and backups.",
+        "ASD ISM: macOS-applicable host hardening, patching, authentication, logging, privileged access and data-at-rest control families.",
         "CIS macOS Benchmarks and CIS Controls: prescriptive macOS secure configuration recommendations and prioritised safeguards for reducing common endpoint risk.",
         "US NIST SP 800-53 Rev. 5: federal security and privacy control families for access control, configuration management, system integrity, media protection and communications protection.",
         "US NIST macOS Security Compliance Project (mSCP): macOS implementation guidance, configuration profiles and compliance scripts derived from NIST control baselines.",
         "US DISA STIG: defence and high-assurance macOS hardening content supported through mSCP where a STIG-aligned profile is required.",
         "UK NCSC macOS Device Security Guidance v2.1: macOS deployment, essential controls, malware protection, network access and iCloud restrictions.",
-        "Canada CCCS Baseline Cyber Security Controls: patching, security software, secure configuration, strong authentication, backup/encryption, mobility, perimeter defences and access control.",
-        "NZISM: New Zealand government information security controls for operating system hardening, access control, patching, malicious code protection and cryptographic protection."
+        "Canada CCCS Baseline Cyber Security Controls: macOS-applicable patching, security software, secure configuration, strong authentication, backup/encryption, mobility, perimeter defences and access control.",
+        "NZISM: macOS-applicable New Zealand government controls for operating system hardening, access control, patching, malicious code protection and cryptographic protection."
+    ]
+
+    static let macOSCoverage = [
+        MacOSCoverageSource(
+            title: "Current automated app checks",
+            scope: "Local macOS endpoint checks",
+            sourceItems: "\(definitions.count)",
+            status: "Implemented",
+            note: "These are the checks the app currently validates or sends to manual review."
+        ),
+        MacOSCoverageSource(
+            title: "US NIST mSCP all_rules_macos_26.0",
+            scope: "macOS-specific source rules",
+            sourceItems: "333",
+            status: "Partial",
+            note: "Use as the main backlog for complete macOS rule representation."
+        ),
+        MacOSCoverageSource(
+            title: "US DISA STIG macOS 26.0 via mSCP",
+            scope: "macOS STIG source rules",
+            sourceItems: "160",
+            status: "Partial",
+            note: "High-assurance environments should track each STIG rule as automated, manual, not applicable or unsupported."
+        ),
+        MacOSCoverageSource(
+            title: "UK NCSC macOS Device Security Guidance",
+            scope: "macOS platform guidance",
+            sourceItems: "Guide sections",
+            status: "Partial",
+            note: "The app maps current checks to the macOS guide; NCSC configuration packs are under review upstream."
+        ),
+        MacOSCoverageSource(
+            title: "ASD/ACSC, Canada CCCS and NZISM",
+            scope: "macOS-applicable endpoint controls",
+            sourceItems: "Control-family mappings",
+            status: "Mapped",
+            note: "No current public Mac-only benchmark was found for these; only Mac endpoint-relevant controls are mapped."
+        )
     ]
 
     static func mapping(_ standard: Standard, _ control: String, _ expectation: String) -> StandardMapping {
@@ -1144,4 +1182,13 @@ struct AuditDefinition: Identifiable, Sendable {
         self.mappings = CheckCatalog.expandedMappings(mappings)
         self.run = run
     }
+}
+
+struct MacOSCoverageSource: Identifiable, Sendable {
+    var id: String { title }
+    let title: String
+    let scope: String
+    let sourceItems: String
+    let status: String
+    let note: String
 }

@@ -418,6 +418,10 @@ struct Sidebar: View {
 
             Divider()
 
+            MacOSCoverageSection()
+
+            Divider()
+
             VStack(alignment: .leading, spacing: 6) {
                 Text("Source Families")
                     .font(.headline)
@@ -448,6 +452,38 @@ struct Sidebar: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct MacOSCoverageSection: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("macOS Coverage")
+                .font(.headline)
+            ForEach(CheckCatalog.macOSCoverage) { source in
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(source.title)
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                        Spacer(minLength: 6)
+                        Text(source.status)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Text("\(source.sourceItems) · \(source.scope)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                    Text(source.note)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 2)
+            }
         }
     }
 }

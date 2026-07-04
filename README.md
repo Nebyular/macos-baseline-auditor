@@ -48,7 +48,9 @@ The packaged app is written to `outputs/Mac Harden Audit.app`. The `outputs/`, `
 
 ## Scope
 
-This app performs the checks that can be safely inspected from a local macOS process. Some guideline requirements are intentionally marked `Needs review` because they depend on enterprise context that cannot be proven locally, such as MDM policy intent, EDR telemetry, backup recoverability, privileged-access approvals, iCloud exception handling, VPN architecture, or formal risk acceptance.
+This app is scoped to macOS endpoint controls only. It does not attempt to represent every organisational, network, cloud, policy, personnel or procedural control from the wider Five Eyes frameworks.
+
+This app performs the macOS checks that can be safely inspected from a local macOS process. Some macOS guideline requirements are intentionally marked `Needs review` because they depend on enterprise context that cannot be proven locally, such as MDM policy intent, EDR telemetry, backup recoverability, privileged-access approvals, iCloud exception handling, VPN architecture, or formal risk acceptance.
 
 Policy modes adjust ambiguous findings for the target environment:
 
@@ -79,6 +81,19 @@ The interface uses native SwiftUI macOS controls, sidebars, toolbars, system sym
 - UK NCSC Device Security Guidance Configuration Packs: https://github.com/ukncsc/Device-Security-Guidance-Configuration-Packs
 - Canadian Centre for Cyber Security Baseline Cyber Security Controls: https://www.cyber.gc.ca/en/guidance/baseline-cyber-security-controls-small-and-medium-organizations
 - NZ NCSC and NZISM entry point: https://www.ncsc.govt.nz/
+
+## macOS Coverage Scope
+
+Version 0.1 is not a complete implementation of every public macOS benchmark rule. It is a focused first pass of 25 automated/local checks plus manual-review findings.
+
+The intended complete scope is macOS-only:
+
+- US NIST mSCP `all_rules_macos_26.0`: 333 macOS source rules
+- US DISA STIG `disa_stig_macos_26.0` through mSCP: 160 macOS source rules
+- UK NCSC macOS Device Security Guidance: macOS platform guidance and recommended settings
+- ASD/ACSC, Canada CCCS and NZISM: only the control families that are actually applicable to a macOS endpoint
+
+Controls outside macOS endpoint posture are out of scope unless they produce a Mac-local setting, local evidence point, MDM payload, or manual Mac-admin review item.
 
 ## Current Checks
 
