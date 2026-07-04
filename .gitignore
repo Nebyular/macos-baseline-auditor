@@ -1,0 +1,17 @@
+.DS_Store
+.build/
+work/
+outputs/
+DerivedData/
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.ipa
+*.pkg
+*.dmg
+*.zip
+*.key
+*.p12
+*.mobileprovision
+*.provisionprofile

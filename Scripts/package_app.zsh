@@ -1,0 +1,69 @@
+#!/bin/zsh
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+APP_NAME="Mac Harden Audit"
+EXECUTABLE_NAME="MacHardenAudit"
+APP_DIR="$ROOT_DIR/outputs/$APP_NAME.app"
+BUILD_DIR="$ROOT_DIR/work/.build"
+CACHE_DIR="$ROOT_DIR/work/swiftpm-cache"
+MODULE_CACHE="$ROOT_DIR/work/clang-module-cache"
+ICON_FILE="$ROOT_DIR/Assets/AppIcon/MacHardenAudit.icns"
+DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode-beta.app/Contents/Developer}"
+
+mkdir -p "$ROOT_DIR/outputs" "$BUILD_DIR" "$CACHE_DIR" "$MODULE_CACHE"
+
+cd "$ROOT_DIR"
+CLANG_MODULE_CACHE_PATH="$MODULE_CACHE" \
+DEVELOPER_DIR="$DEVELOPER_DIR" \
+swift build \
+  --disable-sandbox \
+  --scratch-path "$BUILD_DIR" \
+  --cache-path "$CACHE_DIR"
+
+rm -rf "$APP_DIR"
+mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+
+cp "$BUILD_DIR/debug/$EXECUTABLE_NAME" "$APP_DIR/Contents/MacOS/$EXECUTABLE_NAME"
+cp "$ICON_FILE" "$APP_DIR/Contents/Resources/MacHardenAudit.icns"
+
+cat > "$APP_DIR/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleDisplayName</key>
+  <string>$APP_NAME</string>
+  <key>CFBundleExecutable</key>
+  <string>$EXECUTABLE_NAME</string>
+  <key>CFBundleIconFile</key>
+  <string>MacHardenAudit.icns</string>
+  <key>CFBundleIdentifier</key>
+  <string>local.codex.MacHardenAudit</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>$APP_NAME</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>0.1.0</string>
+  <key>CFBundleVersion</key>
+  <string>1</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>14.0</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSSupportsAutomaticTermination</key>
+  <true/>
+  <key>NSSupportsSuddenTermination</key>
+  <true/>
+</dict>
+</plist>
+PLIST
+
+codesign --force --sign - "$APP_DIR"
+codesign --verify --deep --strict --verbose=2 "$APP_DIR"
+echo "$APP_DIR"
