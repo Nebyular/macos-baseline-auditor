@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-let outputURL = URL(fileURLWithPath: "work/MacHardenAudit.iconset", isDirectory: true)
+let outputURL = URL(fileURLWithPath: "work/MacOSBaselineAuditor.iconset", isDirectory: true)
 try? FileManager.default.removeItem(at: outputURL)
 try FileManager.default.createDirectory(at: outputURL, withIntermediateDirectories: true)
 

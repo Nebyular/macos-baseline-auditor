@@ -17,7 +17,7 @@ actor Shell {
 
         let output = await runElevated(
             adminEvidenceScript(for: commands),
-            timeout: 30,
+            timeout: 120,
             displayCommand: "Collect administrator audit evidence"
         )
 
@@ -41,8 +41,8 @@ actor Shell {
         let command = displayCommand(launchPath, arguments)
         let tempRoot = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
         let outputID = UUID().uuidString
-        let stdoutURL = tempRoot.appendingPathComponent("MacHardenAudit-\(outputID).stdout")
-        let stderrURL = tempRoot.appendingPathComponent("MacHardenAudit-\(outputID).stderr")
+        let stdoutURL = tempRoot.appendingPathComponent("MacOSBaselineAuditor-\(outputID).stdout")
+        let stderrURL = tempRoot.appendingPathComponent("MacOSBaselineAuditor-\(outputID).stderr")
 
         FileManager.default.createFile(atPath: stdoutURL.path, contents: nil)
         FileManager.default.createFile(atPath: stderrURL.path, contents: nil)

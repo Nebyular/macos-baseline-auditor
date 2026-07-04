@@ -13,65 +13,6 @@ enum CheckCatalog {
         "NZISM: macOS-applicable New Zealand government controls for operating system hardening, access control, patching, malicious code protection and cryptographic protection."
     ]
 
-    static let macOSCoverage = [
-        MacOSCoverageSource(
-            title: "Current automated app checks",
-            scope: "Local macOS endpoint checks",
-            sourceItems: "\(definitions.count)",
-            status: "Implemented",
-            note: "These are the checks the app currently validates or sends to manual review."
-        ),
-        MacOSCoverageSource(
-            title: "ASD Essential Eight ML3 OSCAL",
-            scope: "Mac endpoint applicability triage",
-            sourceItems: "43",
-            status: "Partial",
-            note: "Rows are tracked after filtering to technical macOS hardening controls and excluding policy, process, Windows and server-only controls."
-        ),
-        MacOSCoverageSource(
-            title: "ASD ISM endpoint candidates",
-            scope: "Selected Mac hardening ISM rows",
-            sourceItems: "119",
-            status: "Partial",
-            note: "Derived from ISM OSCAL rows that map to concrete Mac settings, MDM payloads, authentication, patching, encryption, backup or endpoint evidence."
-        ),
-        MacOSCoverageSource(
-            title: "UK NCSC macOS Device Security Guidance",
-            scope: "macOS platform guidance",
-            sourceItems: "15",
-            status: "Partial",
-            note: "Curated from the live macOS guidance because updated macOS configuration packs are under review upstream."
-        ),
-        MacOSCoverageSource(
-            title: "US NIST mSCP all_rules_macos_26.0",
-            scope: "macOS-specific source rules",
-            sourceItems: "259",
-            status: "Partial",
-            note: "Use as the main backlog for complete macOS rule representation; source-inherent and not-applicable rules are excluded from the user-facing matrix."
-        ),
-        MacOSCoverageSource(
-            title: "US DISA STIG macOS 26.0 via mSCP",
-            scope: "macOS STIG source rules",
-            sourceItems: "159",
-            status: "Partial",
-            note: "High-assurance environments should track each retained STIG rule as automated, manual, MDM/admin-console evidence or planned app coverage."
-        ),
-        MacOSCoverageSource(
-            title: "Canada CCCS Baseline",
-            scope: "Mac endpoint-applicable baseline rows",
-            sourceItems: "9",
-            status: "Partial",
-            note: "CCCS does not publish a Mac-only benchmark; the matrix tracks baseline controls that map to Mac hardening evidence."
-        ),
-        MacOSCoverageSource(
-            title: "NZISM hardening topics",
-            scope: "Mac hardening topic rows",
-            sourceItems: "3",
-            status: "Partial",
-            note: "NZISM does not publish a Mac-only benchmark here; the matrix keeps only authentication, logging and vulnerability-management themes."
-        )
-    ]
-
     static func mapping(_ standard: Standard, _ control: String, _ expectation: String) -> StandardMapping {
         StandardMapping(standard: standard, control: control, expectation: expectation)
     }
@@ -115,8 +56,8 @@ enum CheckCatalog {
         RemediationArtifact(kind: .manual, title: title, body: body)
     }
 
-    static let systemRevertDir = "/Library/Application Support/MacHardenAudit/Reverts"
-    static let userRevertDir = "$HOME/Library/Application Support/MacHardenAudit/Reverts"
+    static let systemRevertDir = "/Library/Application Support/macOS Baseline Auditor/Reverts"
+    static let userRevertDir = "$HOME/Library/Application Support/macOS Baseline Auditor/Reverts"
 
     static func fix(
         _ title: String,
@@ -182,8 +123,9 @@ enum CheckCatalog {
         return "if [ -f \"\(userRevertDir)/\(backupName).value\" ]; then saved=$(/bin/cat \"\(userRevertDir)/\(backupName).value\"); \(prefix) write \(domain) \(key) -int \"$saved\"; elif [ -f \"\(userRevertDir)/\(backupName).missing\" ]; then \(prefix) delete \(domain) \(key) 2>/dev/null || true; fi; /usr/bin/killall cfprefsd 2>/dev/null || true"
     }
 
-    static func restoreUserBoolDefault(_ domain: String, _ key: String, from backupName: String) -> String {
-        return "if [ -f \"\(userRevertDir)/\(backupName).value\" ]; then saved=$(/bin/cat \"\(userRevertDir)/\(backupName).value\"); if [ \"$saved\" = \"1\" ] || [ \"$saved\" = \"true\" ] || [ \"$saved\" = \"YES\" ]; then /usr/bin/defaults write \(domain) \(key) -bool true; else /usr/bin/defaults write \(domain) \(key) -bool false; fi; elif [ -f \"\(userRevertDir)/\(backupName).missing\" ]; then /usr/bin/defaults delete \(domain) \(key) 2>/dev/null || true; fi; /usr/bin/killall cfprefsd 2>/dev/null || true"
+    static func restoreUserBoolDefault(_ domain: String, _ key: String, from backupName: String, currentHost: Bool = false) -> String {
+        let prefix = currentHost ? "/usr/bin/defaults -currentHost" : "/usr/bin/defaults"
+        return "if [ -f \"\(userRevertDir)/\(backupName).value\" ]; then saved=$(/bin/cat \"\(userRevertDir)/\(backupName).value\"); if [ \"$saved\" = \"1\" ] || [ \"$saved\" = \"true\" ] || [ \"$saved\" = \"YES\" ]; then \(prefix) write \(domain) \(key) -bool true; else \(prefix) write \(domain) \(key) -bool false; fi; elif [ -f \"\(userRevertDir)/\(backupName).missing\" ]; then \(prefix) delete \(domain) \(key) 2>/dev/null || true; fi; /usr/bin/killall cfprefsd 2>/dev/null || true"
     }
 
     static func backupCommandOutput(_ command: String, as backupName: String) -> String {
@@ -193,6 +135,24 @@ enum CheckCatalog {
 
     static func q(_ value: String) -> String {
         "'\(value.replacingOccurrences(of: "'", with: "'\\''"))'"
+    }
+
+    static func launchctlDisabled(_ text: String, _ label: String) -> Bool {
+        text.contains("\"\(label)\" => true") || text.contains("\"\(label)\" => disabled")
+    }
+
+    static func launchctlEnabled(_ text: String, _ label: String) -> Bool {
+        text.contains("\"\(label)\" => false") || text.contains("\"\(label)\" => enabled")
+    }
+
+    static func defaultEnabled(_ text: String) -> Bool {
+        let value = text.trimmed.lowercased()
+        return value == "1" || value == "true" || value == "yes" || value == "on"
+    }
+
+    static func defaultDisabled(_ text: String) -> Bool {
+        let value = text.trimmed.lowercased()
+        return value == "0" || value == "false" || value == "no" || value == "off"
     }
 
     static let adminAuditCommands: [AdminAuditCommand] = [
@@ -207,7 +167,9 @@ enum CheckCatalog {
         AdminAuditCommand("/bin/launchctl", ["print-disabled", "system"]),
         AdminAuditCommand("/usr/bin/defaults", ["read", "/Library/Preferences/com.apple.loginwindow", "autoLoginUser"]),
         AdminAuditCommand("/usr/bin/defaults", ["read", "/Library/Preferences/com.apple.loginwindow", "RetriesUntilHint"]),
-        AdminAuditCommand("/bin/launchctl", ["print", "system/com.apple.auditd"])
+        AdminAuditCommand("/bin/launchctl", ["print", "system/com.apple.auditd"]),
+        AdminAuditCommand("/usr/sbin/systemsetup", ["-getusingnetworktime"]),
+        AdminAuditCommand("/usr/sbin/systemsetup", ["-getnetworktimeserver"])
     ]
 
     static let definitions: [AuditDefinition] = [
@@ -362,7 +324,8 @@ enum CheckCatalog {
             ],
             run: { shell in
                 let output = await shell.run("/usr/libexec/ApplicationFirewall/socketfilterfw", ["--getstealthmode"])
-                let compliant = output.combined.containsInsensitive("enabled")
+                let text = output.combined.lowercased()
+                let compliant = text.contains("enabled") || text.contains("stealth mode is on")
                 return result(
                     id: "stealth",
                     title: "Firewall stealth mode",
@@ -376,7 +339,7 @@ enum CheckCatalog {
                             "Enable stealth mode",
                             "\(backupCommandOutput("/usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode", as: "firewall.stealthmode")); /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on",
                             revertTitle: "Restore previous stealth mode state",
-                            revertCommand: "if /usr/bin/grep -qi disabled \(q("\(systemRevertDir)/firewall.stealthmode.value")); then /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode off; else /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on; fi"
+                            revertCommand: "if /usr/bin/grep -qiE 'disabled|off' \(q("\(systemRevertDir)/firewall.stealthmode.value")); then /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode off; else /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on; fi"
                         )
                     ],
                     mappings: definitionsByID["stealth"]!.mappings,
@@ -409,7 +372,7 @@ enum CheckCatalog {
                 for key in keys {
                     outputs.append(await shell.runAudited("/usr/bin/defaults", ["read", "/Library/Preferences/com.apple.SoftwareUpdate", key], preferAdmin: true))
                 }
-                let failed = outputs.filter { !$0.combined.contains("1") }
+                let failed = outputs.filter { !defaultEnabled($0.combined) }
                 let state: ComplianceState = failed.isEmpty ? .compliant : .nonCompliant
                 let evidence = outputs.map { "\($0.command)\n\($0.combined.isEmpty ? "(no value)" : $0.combined)" }.joined(separator: "\n\n")
                 return result(
@@ -455,7 +418,7 @@ enum CheckCatalog {
                 async let delay = shell.run("/usr/bin/defaults", ["read", "com.apple.screensaver", "askForPasswordDelay"])
                 async let idle = shell.run("/usr/bin/defaults", ["-currentHost", "read", "com.apple.screensaver", "idleTime"])
                 let outputs = await [ask, delay, idle]
-                let askOK = outputs[0].combined.contains("1")
+                let askOK = defaultEnabled(outputs[0].combined)
                 let delayValue = Int(outputs[1].combined.trimmed) ?? Int.max
                 let idleValue = Int(outputs[2].combined.trimmed) ?? Int.max
                 let compliant = askOK && delayValue <= 5 && idleValue <= 600
@@ -504,14 +467,9 @@ enum CheckCatalog {
                     state: off ? .compliant : .needsReview,
                     summary: off ? "Remote Login is off." : "Remote Login appears enabled or could not be confirmed.",
                     evidence: output.combined,
-                    remediation: "Disable Remote Login unless there is a documented operational need; if required, restrict users and monitor access.",
+                    remediation: "Disable Remote Login unless there is a documented operational need; if required, restrict users and monitor access. On recent macOS versions this may need System Settings, MDM, or Full Disk Access for the management tool.",
                     fixActions: [
-                        fix(
-                            "Disable Remote Login",
-                            "\(backupCommandOutput("/usr/sbin/systemsetup -getremotelogin", as: "remote-login.state")); /usr/sbin/systemsetup -setremotelogin off",
-                            revertTitle: "Restore previous Remote Login state",
-                            revertCommand: "if /usr/bin/grep -qi 'On' \(q("\(systemRevertDir)/remote-login.state.value")); then /usr/sbin/systemsetup -setremotelogin on; else /usr/sbin/systemsetup -setremotelogin off; fi"
-                        )
+                        fix("Open Sharing settings", "open x-apple.systempreferences:com.apple.Sharing-Settings.extension", requiresAdmin: false, rerunAfter: false)
                     ],
                     mappings: definitionsByID["remote-login"]!.mappings,
                     commands: [output.command]
@@ -540,14 +498,9 @@ enum CheckCatalog {
                     state: off ? .compliant : .nonCompliant,
                     summary: off ? "Remote Apple Events is off." : "Remote Apple Events is enabled or unreadable.",
                     evidence: output.combined,
-                    remediation: "Disable Remote Apple Events unless specifically required and approved.",
+                    remediation: "Disable Remote Apple Events unless specifically required and approved. On recent macOS versions this may need System Settings, MDM, or Full Disk Access for the management tool.",
                     fixActions: [
-                        fix(
-                            "Disable Remote Apple Events",
-                            "\(backupCommandOutput("/usr/sbin/systemsetup -getremoteappleevents", as: "remote-apple-events.state")); /usr/sbin/systemsetup -setremoteappleevents off",
-                            revertTitle: "Restore previous Remote Apple Events state",
-                            revertCommand: "if /usr/bin/grep -qi 'On' \(q("\(systemRevertDir)/remote-apple-events.state.value")); then /usr/sbin/systemsetup -setremoteappleevents on; else /usr/sbin/systemsetup -setremoteappleevents off; fi"
-                        )
+                        fix("Open Sharing settings", "open x-apple.systempreferences:com.apple.Sharing-Settings.extension", requiresAdmin: false, rerunAfter: false)
                     ],
                     mappings: definitionsByID["remote-apple-events"]!.mappings,
                     commands: [output.command]
@@ -625,7 +578,7 @@ enum CheckCatalog {
             title: "XProtect and security data",
             category: .malware,
             commands: [
-                "/usr/sbin/pkgutil --pkg-info com.apple.pkg.XProtectPayloads",
+                "/usr/sbin/pkgutil --pkgs | /usr/bin/grep -i '^com\\.apple\\.pkg\\.XProtectPayloads'",
                 "/usr/bin/defaults read /Library/Preferences/com.apple.SoftwareUpdate ConfigDataInstall"
             ],
             mappings: [
@@ -638,11 +591,11 @@ enum CheckCatalog {
                 mapping(.nzISM, "Malicious code protection", "Maintain malicious code detection and prevention capabilities.")
             ],
             run: { shell in
-                async let pkg = shell.run("/usr/sbin/pkgutil", ["--pkg-info", "com.apple.pkg.XProtectPayloads"])
+                async let pkg = shell.runShell("/usr/sbin/pkgutil --pkgs | /usr/bin/grep -i '^com\\.apple\\.pkg\\.XProtectPayloads' || true")
                 async let cfg = shell.runAudited("/usr/bin/defaults", ["read", "/Library/Preferences/com.apple.SoftwareUpdate", "ConfigDataInstall"], preferAdmin: true)
                 let outputs = await [pkg, cfg]
-                let hasXProtect = outputs[0].status == 0 && outputs[0].combined.containsInsensitive("version:")
-                let autoData = outputs[1].combined.contains("1")
+                let hasXProtect = !outputs[0].combined.trimmed.isEmpty
+                let autoData = defaultEnabled(outputs[1].combined)
                 let state: ComplianceState = hasXProtect && autoData ? .compliant : .needsReview
                 return result(
                     id: "xprotect",
@@ -777,8 +730,8 @@ enum CheckCatalog {
             run: { shell in
                 let output = await shell.runAudited("/bin/launchctl", ["print-disabled", "system"], preferAdmin: true)
                 let text = output.combined
-                let disabled = text.contains("\"com.apple.smbd\" => true") || text.contains("\"com.apple.AppleFileServer\" => true")
-                let enabled = text.contains("\"com.apple.smbd\" => false") || text.contains("\"com.apple.AppleFileServer\" => false")
+                let disabled = launchctlDisabled(text, "com.apple.smbd") || launchctlDisabled(text, "com.apple.AppleFileServer")
+                let enabled = launchctlEnabled(text, "com.apple.smbd") || launchctlEnabled(text, "com.apple.AppleFileServer")
                 return result(
                     id: "file-sharing",
                     title: "File Sharing service",
@@ -797,7 +750,7 @@ enum CheckCatalog {
                             "Disable File Sharing services",
                             "\(backupCommandOutput("/bin/launchctl print-disabled system", as: "file-sharing.launchctl")); /bin/launchctl disable system/com.apple.smbd; /bin/launchctl disable system/com.apple.AppleFileServer",
                             revertTitle: "Restore previous File Sharing service state",
-                            revertCommand: "if /usr/bin/grep -q '\"com.apple.smbd\" => true' \(q("\(systemRevertDir)/file-sharing.launchctl.value")); then /bin/launchctl disable system/com.apple.smbd; else /bin/launchctl enable system/com.apple.smbd; fi; if /usr/bin/grep -q '\"com.apple.AppleFileServer\" => true' \(q("\(systemRevertDir)/file-sharing.launchctl.value")); then /bin/launchctl disable system/com.apple.AppleFileServer; else /bin/launchctl enable system/com.apple.AppleFileServer; fi"
+                            revertCommand: "if /usr/bin/grep -Eq '\"com.apple.smbd\" => (true|disabled)' \(q("\(systemRevertDir)/file-sharing.launchctl.value")); then /bin/launchctl disable system/com.apple.smbd; else /bin/launchctl enable system/com.apple.smbd; fi; if /usr/bin/grep -Eq '\"com.apple.AppleFileServer\" => (true|disabled)' \(q("\(systemRevertDir)/file-sharing.launchctl.value")); then /bin/launchctl disable system/com.apple.AppleFileServer; else /bin/launchctl enable system/com.apple.AppleFileServer; fi"
                         )
                     ],
                     mappings: definitionsByID["file-sharing"]!.mappings,
@@ -820,8 +773,8 @@ enum CheckCatalog {
             run: { shell in
                 let output = await shell.runAudited("/bin/launchctl", ["print-disabled", "system"], preferAdmin: true)
                 let text = output.combined
-                let disabled = text.contains("\"com.apple.screensharing\" => true")
-                let enabled = text.contains("\"com.apple.screensharing\" => false")
+                let disabled = launchctlDisabled(text, "com.apple.screensharing")
+                let enabled = launchctlEnabled(text, "com.apple.screensharing")
                 return result(
                     id: "screen-sharing",
                     title: "Screen Sharing service",
@@ -840,7 +793,7 @@ enum CheckCatalog {
                             "Disable Screen Sharing",
                             "\(backupCommandOutput("/bin/launchctl print-disabled system", as: "screen-sharing.launchctl")); /bin/launchctl disable system/com.apple.screensharing",
                             revertTitle: "Restore previous Screen Sharing service state",
-                            revertCommand: "if /usr/bin/grep -q '\"com.apple.screensharing\" => true' \(q("\(systemRevertDir)/screen-sharing.launchctl.value")); then /bin/launchctl disable system/com.apple.screensharing; else /bin/launchctl enable system/com.apple.screensharing; fi"
+                            revertCommand: "if /usr/bin/grep -Eq '\"com.apple.screensharing\" => (true|disabled)' \(q("\(systemRevertDir)/screen-sharing.launchctl.value")); then /bin/launchctl disable system/com.apple.screensharing; else /bin/launchctl enable system/com.apple.screensharing; fi"
                         )
                     ],
                     mappings: definitionsByID["screen-sharing"]!.mappings,
@@ -933,7 +886,10 @@ enum CheckCatalog {
             id: "auditd",
             title: "Audit daemon",
             category: .management,
-            commands: ["/bin/launchctl print system/com.apple.auditd"],
+            commands: [
+                "/bin/launchctl print-disabled system",
+                "/bin/launchctl print system/com.apple.auditd"
+            ],
             mappings: [
                 mapping(.asdISM, "Event logging", "Collect security-relevant event logs."),
                 mapping(.cis, "Audit and accountability", "Ensure auditd is enabled."),
@@ -942,28 +898,32 @@ enum CheckCatalog {
                 mapping(.nzISM, "Event logging", "Generate logs for security-relevant events.")
             ],
             run: { shell in
-                let output = await shell.runAudited("/bin/launchctl", ["print", "system/com.apple.auditd"], preferAdmin: true)
-                let running = output.status == 0 && output.combined.containsInsensitive("state = running")
+                async let disabledOutput = shell.runAudited("/bin/launchctl", ["print-disabled", "system"], preferAdmin: true)
+                async let serviceOutput = shell.runAudited("/bin/launchctl", ["print", "system/com.apple.auditd"], preferAdmin: true)
+                let outputs = await [disabledOutput, serviceOutput]
+                let disabled = launchctlDisabled(outputs[0].combined, "com.apple.auditd")
+                let running = outputs[1].status == 0 && outputs[1].combined.containsInsensitive("state = running")
+                let evidence = outputs.map { "\($0.command)\n\($0.combined.isEmpty ? "(no output)" : $0.combined)" }.joined(separator: "\n\n")
                 return result(
                     id: "auditd",
                     title: "Audit daemon",
                     category: .management,
                     state: running ? .compliant : .needsReview,
-                    summary: running ? "auditd is loaded and running." : "auditd is not confirmed as running.",
+                    summary: running ? "auditd is loaded and running." : (disabled ? "auditd is disabled or not loaded." : "auditd is enabled but not confirmed as running."),
                     severity: .high,
                     requiresAdmin: true,
-                    evidence: output.combined,
+                    evidence: evidence,
                     remediation: "Ensure auditd is enabled and audit retention settings meet policy.",
                     fixActions: [
                         fix(
                             "Enable and start auditd",
-                            "\(backupCommandOutput("/bin/launchctl print-disabled system", as: "auditd.launchctl")); /bin/launchctl enable system/com.apple.auditd; /bin/launchctl kickstart -k system/com.apple.auditd",
+                            "\(backupCommandOutput("/bin/launchctl print-disabled system", as: "auditd.launchctl")); /bin/launchctl enable system/com.apple.auditd; /bin/launchctl print system/com.apple.auditd >/dev/null 2>&1 || /bin/launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.auditd.plist; /bin/launchctl kickstart -k system/com.apple.auditd",
                             revertTitle: "Restore previous auditd launch state",
-                            revertCommand: "if /usr/bin/grep -q '\"com.apple.auditd\" => true' \(q("\(systemRevertDir)/auditd.launchctl.value")); then /bin/launchctl disable system/com.apple.auditd; else /bin/launchctl enable system/com.apple.auditd; fi"
+                            revertCommand: "if /usr/bin/grep -Eq '\"com.apple.auditd\" => (true|disabled)' \(q("\(systemRevertDir)/auditd.launchctl.value")); then /bin/launchctl disable system/com.apple.auditd; else /bin/launchctl enable system/com.apple.auditd; fi"
                         )
                     ],
                     mappings: definitionsByID["auditd"]!.mappings,
-                    commands: [output.command]
+                    commands: outputs.map(\.command)
                 )
             }
         ),
@@ -1143,6 +1103,703 @@ enum CheckCatalog {
                 )
             }
         )
+    ] + normalizedHardeningDefinitions
+
+    static func hardeningMappings(_ control: String, _ expectation: String, essentialEight: Bool = false) -> [StandardMapping] {
+        var mappings = [
+            mapping(.asdISM, control, expectation),
+            mapping(.usNIST, control, expectation),
+            mapping(.ukNCSC, control, expectation),
+            mapping(.canadaCCCS, control, expectation),
+            mapping(.nzISM, control, expectation)
+        ]
+
+        if essentialEight {
+            mappings.insert(mapping(.asdEssentialEight, control, expectation), at: 0)
+        }
+
+        return mappings
+    }
+
+    static func reviewDefinition(
+        id: String,
+        title: String,
+        category: CheckCategory,
+        commands: [String],
+        summary: String,
+        remediation: String,
+        severity: Severity = .medium,
+        requiresAdmin: Bool = false,
+        fixActions: [FixAction] = [],
+        mappings: [StandardMapping]
+    ) -> AuditDefinition {
+        let displayMappings = expandedMappings(mappings)
+        return AuditDefinition(
+            id: id,
+            title: title,
+            category: category,
+            commands: commands,
+            mappings: mappings
+        ) { shell in
+            var outputs: [ShellOutput] = []
+            for command in commands {
+                outputs.append(await shell.runShell(command, timeout: 12))
+            }
+
+            let evidence = outputs.map { output in
+                let body = output.combined.trimmed
+                let rendered = body.isEmpty ? "(no output; exit \(output.status))" : body
+                return "\(output.command)\n\(rendered)"
+            }.joined(separator: "\n\n")
+
+            return result(
+                id: id,
+                title: title,
+                category: category,
+                state: .needsReview,
+                summary: summary,
+                severity: severity,
+                requiresAdmin: requiresAdmin,
+                evidence: evidence,
+                remediation: remediation,
+                fixActions: fixActions,
+                mappings: displayMappings,
+                commands: outputs.map(\.command)
+            )
+        }
+    }
+
+    static func timeSynchronizationFix() -> FixAction {
+        let usingNetworkTime = "\(systemRevertDir)/time-synchronization.using-network-time"
+        let timeServer = "\(systemRevertDir)/time-synchronization.time-server"
+        return fix(
+            "Enable network time",
+            "/bin/mkdir -p \(q(systemRevertDir)); /usr/sbin/systemsetup -getusingnetworktime > \(q(usingNetworkTime)) 2>/dev/null || true; /usr/sbin/systemsetup -getnetworktimeserver > \(q(timeServer)) 2>/dev/null || true; /usr/sbin/systemsetup -setusingnetworktime on; /usr/sbin/systemsetup -setnetworktimeserver time.apple.com",
+            requiresAdmin: true,
+            revertTitle: "Restore previous network time settings",
+            revertCommand: "server=$(/usr/bin/sed 's/^Network Time Server: //' \(q(timeServer)) 2>/dev/null); if [ -n \"$server\" ]; then /usr/sbin/systemsetup -setnetworktimeserver \"$server\"; fi; if /usr/bin/grep -qi 'Off' \(q(usingNetworkTime)); then /usr/sbin/systemsetup -setusingnetworktime off; elif /usr/bin/grep -qi 'On' \(q(usingNetworkTime)); then /usr/sbin/systemsetup -setusingnetworktime on; fi"
+        )
+    }
+
+    static func loginWindowHardeningFix() -> FixAction {
+        fix(
+            "Require username and password at login",
+            "\(backupSystemDefault("/Library/Preferences/com.apple.loginwindow", "SHOWFULLNAME", as: "loginwindow.SHOWFULLNAME")); /usr/bin/defaults write /Library/Preferences/com.apple.loginwindow SHOWFULLNAME -bool true; /usr/bin/killall cfprefsd 2>/dev/null || true",
+            requiresAdmin: true,
+            revertTitle: "Restore previous login window prompt",
+            revertCommand: restoreSystemBoolDefault("/Library/Preferences/com.apple.loginwindow", "SHOWFULLNAME", from: "loginwindow.SHOWFULLNAME")
+        )
+    }
+
+    static func privacyTelemetryFix() -> FixAction {
+        fix(
+            "Disable diagnostics and personalized ads",
+            "\(backupSystemDefault("/Library/Preferences/com.apple.SubmitDiagInfo", "AutoSubmit", as: "privacy.AutoSubmit")); \(backupSystemDefault("/Library/Preferences/com.apple.AdLib", "allowApplePersonalizedAdvertising", as: "privacy.allowApplePersonalizedAdvertising")); /usr/bin/defaults write /Library/Preferences/com.apple.SubmitDiagInfo AutoSubmit -bool false; /usr/bin/defaults write /Library/Preferences/com.apple.AdLib allowApplePersonalizedAdvertising -bool false; /usr/bin/killall cfprefsd 2>/dev/null || true",
+            requiresAdmin: true,
+            revertTitle: "Restore previous privacy telemetry settings",
+            revertCommand: "\(restoreSystemBoolDefault("/Library/Preferences/com.apple.SubmitDiagInfo", "AutoSubmit", from: "privacy.AutoSubmit")); \(restoreSystemBoolDefault("/Library/Preferences/com.apple.AdLib", "allowApplePersonalizedAdvertising", from: "privacy.allowApplePersonalizedAdvertising"))"
+        )
+    }
+
+    static func continuitySharingFix() -> FixAction {
+        fix(
+            "Disable Handoff for current user",
+            "\(backupUserDefault("com.apple.coreservices.useractivityd", "ActivityAdvertisingAllowed", as: "continuity.ActivityAdvertisingAllowed", currentHost: true)); \(backupUserDefault("com.apple.coreservices.useractivityd", "ActivityReceivingAllowed", as: "continuity.ActivityReceivingAllowed", currentHost: true)); /usr/bin/defaults -currentHost write com.apple.coreservices.useractivityd ActivityAdvertisingAllowed -bool false; /usr/bin/defaults -currentHost write com.apple.coreservices.useractivityd ActivityReceivingAllowed -bool false; /usr/bin/killall useractivityd 2>/dev/null || true; /usr/bin/killall cfprefsd 2>/dev/null || true",
+            requiresAdmin: false,
+            revertTitle: "Restore previous Handoff settings",
+            revertCommand: "\(restoreUserBoolDefault("com.apple.coreservices.useractivityd", "ActivityAdvertisingAllowed", from: "continuity.ActivityAdvertisingAllowed", currentHost: true)); \(restoreUserBoolDefault("com.apple.coreservices.useractivityd", "ActivityReceivingAllowed", from: "continuity.ActivityReceivingAllowed", currentHost: true)); /usr/bin/killall useractivityd 2>/dev/null || true"
+        )
+    }
+
+    static func safariHardeningFix() -> FixAction {
+        fix(
+            "Apply safer Safari defaults",
+            "\(backupUserDefault("com.apple.Safari", "AutoOpenSafeDownloads", as: "safari.AutoOpenSafeDownloads")); \(backupUserDefault("com.apple.Safari", "WarnAboutFraudulentWebsites", as: "safari.WarnAboutFraudulentWebsites")); \(backupUserDefault("com.apple.Safari", "ShowFullURLInSmartSearchField", as: "safari.ShowFullURLInSmartSearchField")); \(backupUserDefault("com.apple.Safari", "ShowStatusBar", as: "safari.ShowStatusBar")); /usr/bin/defaults write com.apple.Safari AutoOpenSafeDownloads -bool false; /usr/bin/defaults write com.apple.Safari WarnAboutFraudulentWebsites -bool true; /usr/bin/defaults write com.apple.Safari ShowFullURLInSmartSearchField -bool true; /usr/bin/defaults write com.apple.Safari ShowStatusBar -bool true; /usr/bin/killall cfprefsd 2>/dev/null || true",
+            requiresAdmin: false,
+            revertTitle: "Restore previous Safari defaults",
+            revertCommand: "\(restoreUserBoolDefault("com.apple.Safari", "AutoOpenSafeDownloads", from: "safari.AutoOpenSafeDownloads")); \(restoreUserBoolDefault("com.apple.Safari", "WarnAboutFraudulentWebsites", from: "safari.WarnAboutFraudulentWebsites")); \(restoreUserBoolDefault("com.apple.Safari", "ShowFullURLInSmartSearchField", from: "safari.ShowFullURLInSmartSearchField")); \(restoreUserBoolDefault("com.apple.Safari", "ShowStatusBar", from: "safari.ShowStatusBar"))"
+        )
+    }
+
+    static func applicationUpdateScopeFix() -> FixAction {
+        fix(
+            "Enable App Store app auto-updates",
+            "\(backupSystemDefault("/Library/Preferences/com.apple.commerce", "AutoUpdate", as: "commerce.AutoUpdate")); /usr/bin/defaults write /Library/Preferences/com.apple.commerce AutoUpdate -bool true; /usr/bin/killall cfprefsd 2>/dev/null || true",
+            requiresAdmin: true,
+            revertTitle: "Restore previous App Store auto-update setting",
+            revertCommand: restoreSystemBoolDefault("/Library/Preferences/com.apple.commerce", "AutoUpdate", from: "commerce.AutoUpdate")
+        )
+    }
+
+    static func terminalSecureKeyboardFix() -> FixAction {
+        fix(
+            "Enable Terminal Secure Keyboard Entry",
+            "\(backupUserDefault("com.apple.Terminal", "SecureKeyboardEntry", as: "terminal.SecureKeyboardEntry")); /usr/bin/defaults write com.apple.Terminal SecureKeyboardEntry -bool true; /usr/bin/killall cfprefsd 2>/dev/null || true",
+            requiresAdmin: false,
+            revertTitle: "Restore previous Terminal keyboard setting",
+            revertCommand: restoreUserBoolDefault("com.apple.Terminal", "SecureKeyboardEntry", from: "terminal.SecureKeyboardEntry")
+        )
+    }
+
+    static func loginWindowHardeningDefinition() -> AuditDefinition {
+        let mappings = hardeningMappings("Login window", "Reduce information exposed before login and show required access-use notices.")
+        let displayMappings = expandedMappings(mappings)
+        return AuditDefinition(
+            id: "login-window-hardening",
+            title: "Login window username prompt",
+            category: .identity,
+            commands: ["/usr/bin/defaults read /Library/Preferences/com.apple.loginwindow SHOWFULLNAME"],
+            mappings: mappings
+        ) { shell in
+            let output = await shell.runAudited("/usr/bin/defaults", ["read", "/Library/Preferences/com.apple.loginwindow", "SHOWFULLNAME"], preferAdmin: true)
+            let enabled = defaultEnabled(output.combined)
+            return result(
+                id: "login-window-hardening",
+                title: "Login window username prompt",
+                category: .identity,
+                state: enabled ? .compliant : .nonCompliant,
+                summary: enabled ? "The login window requires username and password entry." : "The login window may show a user list instead of requiring username and password entry.",
+                severity: .medium,
+                requiresAdmin: true,
+                evidence: output.combined.isEmpty ? "No SHOWFULLNAME value was present." : output.combined,
+                remediation: "Require username and password at the login window. Separate login banner text, if required, should still be managed by MDM or policy.",
+                fixActions: [loginWindowHardeningFix()],
+                mappings: displayMappings,
+                commands: [output.command]
+            )
+        }
+    }
+
+    static func timeSynchronizationDefinition() -> AuditDefinition {
+        let mappings = hardeningMappings("Time synchronization", "Keep device time accurate so logs, certificates and authentication work reliably.")
+        let displayMappings = expandedMappings(mappings)
+        return AuditDefinition(
+            id: "time-synchronization",
+            title: "Time synchronization",
+            category: .platform,
+            commands: [
+                "/usr/sbin/systemsetup -getusingnetworktime",
+                "/usr/sbin/systemsetup -getnetworktimeserver"
+            ],
+            mappings: mappings
+        ) { shell in
+            async let using = shell.runAudited("/usr/sbin/systemsetup", ["-getusingnetworktime"], preferAdmin: true)
+            async let server = shell.runAudited("/usr/sbin/systemsetup", ["-getnetworktimeserver"], preferAdmin: true)
+            let outputs = await [using, server]
+            let usingNetworkTime = outputs[0].combined.containsInsensitive("On")
+            let serverText = outputs[1].combined.trimmed
+            let hasServer = serverText.contains(":") && !serverText.hasSuffix(":")
+            let compliant = usingNetworkTime && hasServer
+            return result(
+                id: "time-synchronization",
+                title: "Time synchronization",
+                category: .platform,
+                state: compliant ? .compliant : .nonCompliant,
+                summary: compliant ? "Network time is enabled and an NTP server is configured." : "Network time is disabled or no NTP server was confirmed.",
+                severity: .medium,
+                requiresAdmin: true,
+                evidence: outputs.map { "\($0.command)\n\($0.combined.isEmpty ? "(no output)" : $0.combined)" }.joined(separator: "\n\n"),
+                remediation: "Enable network time and set the authorised NTP service through System Settings or MDM.",
+                fixActions: [timeSynchronizationFix()],
+                mappings: displayMappings,
+                commands: outputs.map(\.command)
+            )
+        }
+    }
+
+    static func privacyTelemetryDefinition() -> AuditDefinition {
+        let mappings = hardeningMappings("Privacy controls", "Limit unnecessary device telemetry and cloud-assisted features.")
+        let displayMappings = expandedMappings(mappings)
+        return AuditDefinition(
+            id: "privacy-telemetry-restrictions",
+            title: "Diagnostics and personalized ads",
+            category: .platform,
+            commands: [
+                "/usr/bin/defaults read /Library/Preferences/com.apple.SubmitDiagInfo AutoSubmit",
+                "/usr/bin/defaults read /Library/Preferences/com.apple.AdLib allowApplePersonalizedAdvertising"
+            ],
+            mappings: mappings
+        ) { shell in
+            async let diagnostics = shell.runAudited("/usr/bin/defaults", ["read", "/Library/Preferences/com.apple.SubmitDiagInfo", "AutoSubmit"], preferAdmin: true)
+            async let ads = shell.runAudited("/usr/bin/defaults", ["read", "/Library/Preferences/com.apple.AdLib", "allowApplePersonalizedAdvertising"], preferAdmin: true)
+            let outputs = await [diagnostics, ads]
+            let diagnosticsEnabled = defaultEnabled(outputs[0].combined)
+            let adsEnabled = defaultEnabled(outputs[1].combined)
+            let compliant = !diagnosticsEnabled && !adsEnabled
+            return result(
+                id: "privacy-telemetry-restrictions",
+                title: "Diagnostics and personalized ads",
+                category: .platform,
+                state: compliant ? .compliant : .nonCompliant,
+                summary: compliant ? "Diagnostics auto-submit and personalized advertising are disabled." : "Diagnostics auto-submit or personalized advertising is enabled.",
+                severity: .medium,
+                requiresAdmin: true,
+                evidence: outputs.map { "\($0.command)\n\($0.combined.isEmpty ? "(no value)" : $0.combined)" }.joined(separator: "\n\n"),
+                remediation: "Disable unnecessary diagnostics and personalisation data sharing through System Settings or MDM.",
+                fixActions: [privacyTelemetryFix()],
+                mappings: displayMappings,
+                commands: outputs.map(\.command)
+            )
+        }
+    }
+
+    static func continuitySharingDefinition() -> AuditDefinition {
+        let mappings = hardeningMappings("Continuity controls", "Limit nearby sharing and cross-device features where they could move work data outside managed paths.")
+        let displayMappings = expandedMappings(mappings)
+        return AuditDefinition(
+            id: "continuity-sharing-restrictions",
+            title: "Handoff restriction",
+            category: .data,
+            commands: [
+                "/usr/bin/defaults -currentHost read com.apple.coreservices.useractivityd ActivityAdvertisingAllowed",
+                "/usr/bin/defaults -currentHost read com.apple.coreservices.useractivityd ActivityReceivingAllowed"
+            ],
+            mappings: mappings
+        ) { shell in
+            async let advertising = shell.run("/usr/bin/defaults", ["-currentHost", "read", "com.apple.coreservices.useractivityd", "ActivityAdvertisingAllowed"])
+            async let receiving = shell.run("/usr/bin/defaults", ["-currentHost", "read", "com.apple.coreservices.useractivityd", "ActivityReceivingAllowed"])
+            let outputs = await [advertising, receiving]
+            let disabled = defaultDisabled(outputs[0].combined) && defaultDisabled(outputs[1].combined)
+            return result(
+                id: "continuity-sharing-restrictions",
+                title: "Handoff restriction",
+                category: .data,
+                state: disabled ? .compliant : .nonCompliant,
+                summary: disabled ? "Handoff advertising and receiving are disabled for the current user." : "Handoff advertising or receiving is not disabled for the current user.",
+                severity: .medium,
+                evidence: outputs.map { "\($0.command)\n\($0.combined.isEmpty ? "(no value)" : $0.combined)" }.joined(separator: "\n\n"),
+                remediation: "Disable Handoff where cross-device activity sharing is not approved. Other Continuity features may still require MDM review.",
+                fixActions: [continuitySharingFix()],
+                mappings: displayMappings,
+                commands: outputs.map(\.command)
+            )
+        }
+    }
+
+    static func applicationUpdateScopeDefinition() -> AuditDefinition {
+        let mappings = hardeningMappings("Application patching", "Keep user applications patched, not only macOS itself.", essentialEight: true)
+        let displayMappings = expandedMappings(mappings)
+        return AuditDefinition(
+            id: "application-update-scope",
+            title: "App Store automatic app updates",
+            category: .updates,
+            commands: ["/usr/bin/defaults read /Library/Preferences/com.apple.commerce AutoUpdate"],
+            mappings: mappings
+        ) { shell in
+            let output = await shell.runAudited("/usr/bin/defaults", ["read", "/Library/Preferences/com.apple.commerce", "AutoUpdate"], preferAdmin: true)
+            let enabled = defaultEnabled(output.combined)
+            return result(
+                id: "application-update-scope",
+                title: "App Store automatic app updates",
+                category: .updates,
+                state: enabled ? .compliant : .nonCompliant,
+                summary: enabled ? "App Store automatic application updates are enabled." : "App Store automatic application updates are not enabled.",
+                severity: .high,
+                requiresAdmin: true,
+                evidence: output.combined.isEmpty ? "No AutoUpdate value was present." : output.combined,
+                remediation: "Enable App Store auto-updates, and use MDM or patch management for apps installed outside the App Store.",
+                fixActions: [applicationUpdateScopeFix()],
+                mappings: displayMappings,
+                commands: [output.command]
+            )
+        }
+    }
+
+    static func terminalSecureKeyboardDefinition() -> AuditDefinition {
+        let mappings = hardeningMappings("Terminal hardening", "Reduce the chance of other local apps observing terminal keystrokes.")
+        let displayMappings = expandedMappings(mappings)
+        return AuditDefinition(
+            id: "terminal-secure-keyboard",
+            title: "Terminal Secure Keyboard Entry",
+            category: .platform,
+            commands: ["/usr/bin/defaults read com.apple.Terminal SecureKeyboardEntry"],
+            mappings: mappings
+        ) { shell in
+            let output = await shell.run("/usr/bin/defaults", ["read", "com.apple.Terminal", "SecureKeyboardEntry"])
+            let enabled = defaultEnabled(output.combined)
+            return result(
+                id: "terminal-secure-keyboard",
+                title: "Terminal Secure Keyboard Entry",
+                category: .platform,
+                state: enabled ? .compliant : .nonCompliant,
+                summary: enabled ? "Terminal Secure Keyboard Entry is enabled." : "Terminal Secure Keyboard Entry is not enabled.",
+                severity: .low,
+                evidence: output.combined.isEmpty ? "No SecureKeyboardEntry value was present." : output.combined,
+                remediation: "Enable Secure Keyboard Entry in Terminal for users who enter passwords, tokens or administrative commands there.",
+                fixActions: [terminalSecureKeyboardFix()],
+                mappings: displayMappings,
+                commands: [output.command]
+            )
+        }
+    }
+
+    static let normalizedHardeningDefinitions: [AuditDefinition] = [
+        reviewDefinition(
+            id: "audit-event-coverage",
+            title: "Audit event coverage",
+            category: .management,
+            commands: [
+                #"/usr/bin/grep -E '^(flags|naflags|policy):' /etc/security/audit_control 2>/dev/null || true"#,
+                #"/bin/launchctl print system/com.apple.auditd 2>/dev/null | /usr/bin/head -80"#
+            ],
+            summary: "Audit logging is running, but the exact event classes must be reviewed against the selected baseline.",
+            remediation: "Use the applicable mSCP, STIG or organisational profile to set required audit flags, then restart auditd during a maintenance window.",
+            severity: .high,
+            requiresAdmin: true,
+            mappings: hardeningMappings("Audit logging", "Collect security-relevant events needed for investigation and accountability.")
+        ),
+        reviewDefinition(
+            id: "audit-log-integrity",
+            title: "Audit log ownership and permissions",
+            category: .management,
+            commands: [
+                #"/bin/ls -leO /etc/security/audit_control /var/audit 2>/dev/null || true"#,
+                #"/usr/bin/find -x /var/audit -type f -print 2>/dev/null | /usr/bin/head -20 | while IFS= read -r path; do /bin/ls -leO "$path"; done || true"#
+            ],
+            summary: "Audit log file and folder permissions need review against the high-assurance baseline.",
+            remediation: "Ensure audit configuration is owned by root, grouped appropriately, and not writable by normal users. Apply profile or filesystem permission remediation from the chosen baseline.",
+            severity: .high,
+            requiresAdmin: true,
+            mappings: hardeningMappings("Audit log protection", "Protect audit records from deletion or tampering by normal users.")
+        ),
+        reviewDefinition(
+            id: "audit-retention-failure",
+            title: "Audit capacity and failure handling",
+            category: .management,
+            commands: [
+                #"/usr/bin/grep -E '^(filesz|minfree|expire-after|policy):' /etc/security/audit_control 2>/dev/null || true"#
+            ],
+            summary: "Audit retention, free-space warning and failure behaviour need review.",
+            remediation: "Set audit log size, minimum free-space and failure notification or halt behaviour according to the risk level of the environment.",
+            severity: .high,
+            requiresAdmin: true,
+            mappings: hardeningMappings("Audit retention", "Keep enough audit evidence and define what happens when audit storage is full.")
+        ),
+        reviewDefinition(
+            id: "password-policy",
+            title: "Password policy",
+            category: .identity,
+            commands: [
+                #"/usr/bin/pwpolicy -getaccountpolicies 2>/dev/null || true"#,
+                #"/usr/bin/pwpolicy -getglobalpolicy 2>/dev/null || true"#
+            ],
+            summary: "Local password length, reuse and lockout policy needs review.",
+            remediation: "Use MDM or pwpolicy to enforce the required minimum length, lockout and password history settings for local accounts.",
+            severity: .high,
+            mappings: hardeningMappings("Password strength", "Require strong local authentication and reduce password guessing or reuse risk.")
+        ),
+        reviewDefinition(
+            id: "smartcard-certificate-trust",
+            title: "Smartcard certificate trust",
+            category: .identity,
+            commands: [
+                #"/usr/bin/profiles show -type configuration 2>/dev/null | /usr/bin/grep -Ei 'smartcard|SmartCard|com.apple.security.smartcard|certificate|trust' || true"#
+            ],
+            summary: "Smartcard and certificate trust enforcement needs MDM or security-team review.",
+            remediation: "Deploy smartcard trust settings and approved certificate chains through MDM where smartcards are required.",
+            severity: .high,
+            requiresAdmin: true,
+            mappings: hardeningMappings("Smartcard authentication", "Trust only approved smartcard certificates for high-assurance authentication.")
+        ),
+        reviewDefinition(
+            id: "authentication-hardening",
+            title: "Authentication hardening",
+            category: .identity,
+            commands: [
+                #"/usr/bin/profiles show -type configuration 2>/dev/null | /usr/bin/grep -Ei 'authentication|password|login|smartcard|Touch ID|biometric|MFA|multi-factor' || true"#,
+                #"/usr/bin/bioutil -r 2>/dev/null || true"#
+            ],
+            summary: "Authentication controls such as biometrics, smartcards, account lockout and MFA-adjacent requirements need review.",
+            remediation: "Confirm the Mac uses the required login method, lockout policy and managed authentication settings for its environment.",
+            severity: .high,
+            mappings: hardeningMappings("Authentication hardening", "Verify users before access is granted and use stronger authentication for higher-risk environments.", essentialEight: true)
+        ),
+        loginWindowHardeningDefinition(),
+        reviewDefinition(
+            id: "sudo-hardening",
+            title: "sudo logging and timeout",
+            category: .identity,
+            commands: [
+                #"/usr/bin/sudo -V 2>/dev/null | /usr/bin/head -90 || true"#,
+                #"/usr/bin/grep -RnsE 'timestamp_timeout|timestamp_type|log_output|logfile' /etc/sudoers /etc/sudoers.d 2>/dev/null || true"#
+            ],
+            summary: "sudo timeout, timestamp and command logging settings need review.",
+            remediation: "Configure sudoers to log privileged activity and use the timeout and timestamp behaviour required by the selected baseline.",
+            severity: .high,
+            requiresAdmin: true,
+            mappings: hardeningMappings("Privileged command use", "Record and limit privileged command sessions.")
+        ),
+        reviewDefinition(
+            id: "ssh-hardening",
+            title: "SSH cryptographic hardening",
+            category: .network,
+            commands: [
+                #"/usr/sbin/sshd -T 2>/dev/null | /usr/bin/grep -Ei 'ciphers|macs|kexalgorithms|clientalivecountmax|clientaliveinterval|permitrootlogin|banner' || true"#,
+                #"/usr/bin/grep -RnsE 'Ciphers|MACs|KexAlgorithms|ClientAlive|PermitRootLogin|Banner' /etc/ssh 2>/dev/null || true"#
+            ],
+            summary: "If SSH is enabled, its cryptography, timeout and banner settings need review.",
+            remediation: "Disable SSH where it is not needed. If required, set approved ciphers, MACs, key exchanges, timeouts and banners in sshd_config.",
+            severity: .high,
+            requiresAdmin: true,
+            mappings: hardeningMappings("SSH hardening", "Restrict remote shell access to approved settings and cryptography.")
+        ),
+        timeSynchronizationDefinition(),
+        reviewDefinition(
+            id: "built-in-service-minimization",
+            title: "Built-in service minimization",
+            category: .network,
+            commands: [
+                #"/bin/launchctl print-disabled system 2>/dev/null | /usr/bin/grep -Ei 'httpd|nfsd|tftpd|uucp|mDNSResponder|ftp|telnet' || true"#,
+                #"/usr/bin/pgrep -lf 'httpd|nfsd|tftpd|uucico|uuxqt|ftpd|telnetd' || true"#
+            ],
+            summary: "Unneeded built-in services such as web, NFS, TFTP, UUCP and multicast discovery need review.",
+            remediation: "Disable services that are not required for the Mac's role, preferably through MDM or launchd configuration managed by administrators.",
+            severity: .high,
+            requiresAdmin: true,
+            mappings: hardeningMappings("Service minimization", "Remove or disable services that do not need to run on the Mac.")
+        ),
+        reviewDefinition(
+            id: "sharing-service-hardening",
+            title: "Sharing service hardening",
+            category: .network,
+            commands: [
+                #"/bin/launchctl print-disabled system 2>/dev/null | /usr/bin/grep -Ei 'screensharing|remotemanagement|smbd|AirPlay|ContentCaching|InternetSharing|MediaSharing|printer' || true"#,
+                #"/usr/bin/defaults read /Library/Preferences/com.apple.RemoteManagement 2>/dev/null || true"#
+            ],
+            summary: "AirPlay Receiver, content caching, Internet Sharing, printer sharing, media sharing and remote management need review.",
+            remediation: "Disable sharing services that are not approved for the environment and manage exceptions centrally.",
+            severity: .high,
+            requiresAdmin: true,
+            mappings: hardeningMappings("Sharing services", "Restrict local sharing features that can expose the Mac or its data.")
+        ),
+        reviewDefinition(
+            id: "device-media-restrictions",
+            title: "Device and media restrictions",
+            category: .data,
+            commands: [
+                #"/usr/bin/profiles show -type configuration 2>/dev/null | /usr/bin/grep -Ei 'camera|Bluetooth|USB|removable|disk image|burn|DVD|CD|media|infrared' || true"#,
+                #"/usr/sbin/system_profiler SPCameraDataType SPBluetoothDataType SPUSBDataType -detailLevel mini 2>/dev/null | /usr/bin/head -160 || true"#
+            ],
+            summary: "Camera, Bluetooth, USB, removable media and burn support restrictions need review.",
+            remediation: "Use MDM restrictions for media and device classes that are not approved, and document exceptions for business-required peripherals.",
+            severity: .medium,
+            requiresAdmin: true,
+            mappings: hardeningMappings("Device access control", "Control ports, peripherals and removable media that can move data or introduce risk.")
+        ),
+        privacyTelemetryDefinition(),
+        reviewDefinition(
+            id: "apple-intelligence-restrictions",
+            title: "Apple Intelligence restrictions",
+            category: .data,
+            commands: [
+                #"/usr/bin/profiles show -type configuration 2>/dev/null | /usr/bin/grep -Ei 'Apple Intelligence|Genmoji|Image Playground|Writing Tools|External Intelligence|Smart Reply|Summary|Transcription|Enhanced Visual Search' || true"#
+            ],
+            summary: "Apple Intelligence, external intelligence integrations and related content features need review.",
+            remediation: "Use MDM restrictions to disable or limit Apple Intelligence features where data-handling policy requires it.",
+            severity: .medium,
+            mappings: hardeningMappings("Apple Intelligence", "Control AI-assisted features that may process or transform sensitive content.")
+        ),
+        continuitySharingDefinition(),
+        reviewDefinition(
+            id: "safari-hardening",
+            title: "Safari hardening",
+            category: .data,
+            commands: [
+                #"/usr/bin/defaults read com.apple.Safari 2>/dev/null | /usr/bin/grep -Ei 'JavaScript|Fraudulent|CrossSite|AutoOpen|Private|StatusBar|ShowFullURL|History|Reader' || true"#,
+                #"/usr/bin/profiles show -type configuration 2>/dev/null | /usr/bin/grep -Ei 'Safari|JavaScript|Fraudulent|Cross-site|Private Browsing|Safe Downloads' || true"#
+            ],
+            summary: "Safari privacy, download, JavaScript and enterprise restriction settings need review.",
+            remediation: "Use Safari settings or MDM to enforce the browser baseline required for the environment.",
+            severity: .medium,
+            mappings: hardeningMappings("Browser hardening", "Reduce browser-driven exposure such as unsafe downloads, tracking or unapproved scripting.")
+        ),
+        reviewDefinition(
+            id: "filesystem-permissions",
+            title: "System filesystem permissions",
+            category: .platform,
+            commands: [
+                #"/bin/ls -ldeO /Applications /Library /System /Users 2>/dev/null || true"#,
+                #"/usr/bin/find -x /Library /System -type d -perm -0002 -print 2>/dev/null | /usr/bin/head -50 || true"#
+            ],
+            summary: "System-wide application, Library and System folder permissions need review.",
+            remediation: "Remove world-writable permissions from system locations and restore Apple default ownership and permissions where they drift.",
+            severity: .high,
+            requiresAdmin: true,
+            mappings: hardeningMappings("Filesystem permissions", "Prevent normal users from modifying shared system locations.")
+        ),
+        reviewDefinition(
+            id: "home-folder-permissions",
+            title: "Home folder permissions",
+            category: .data,
+            commands: [
+                #"/bin/ls -ldeO /Users/* 2>/dev/null | /usr/bin/head -120 || true"#
+            ],
+            summary: "User home folder permissions need review.",
+            remediation: "Restore Apple default home folder permissions and remove broad access granted to other users where it is not required.",
+            severity: .medium,
+            mappings: hardeningMappings("Home folder protection", "Keep user data separated between accounts on the same Mac.")
+        ),
+        reviewDefinition(
+            id: "system-log-permissions",
+            title: "System log permissions",
+            category: .management,
+            commands: [
+                #"/bin/ls -leO /var/log /var/log/* /var/audit 2>/dev/null | /usr/bin/head -140 || true"#
+            ],
+            summary: "System log ownership and permissions need review.",
+            remediation: "Ensure log files are owned by system accounts and are not writable by normal users.",
+            severity: .medium,
+            requiresAdmin: true,
+            mappings: hardeningMappings("Log file protection", "Protect system logs so local users cannot alter evidence.")
+        ),
+        reviewDefinition(
+            id: "sleep-power-hardening",
+            title: "Sleep and power hardening",
+            category: .platform,
+            commands: [
+                #"/usr/bin/pmset -g custom 2>/dev/null || true"#
+            ],
+            summary: "Sleep, display sleep, hibernate, Power Nap and wake-for-network settings need review.",
+            remediation: "Set sleep and wake behaviour to the chosen baseline, including stronger hibernation settings where FileVault key protection is required.",
+            severity: .medium,
+            mappings: hardeningMappings("Sleep and power", "Reduce unattended access and limit network wake or key exposure while the Mac is asleep.")
+        ),
+        applicationUpdateScopeDefinition(),
+        reviewDefinition(
+            id: "credential-storage-hardening",
+            title: "Credential storage hardening",
+            category: .identity,
+            commands: [
+                #"/usr/bin/security list-keychains 2>/dev/null || true"#,
+                #"/usr/bin/security default-keychain 2>/dev/null || true"#,
+                #"/usr/bin/profiles show -type configuration 2>/dev/null | /usr/bin/grep -Ei 'password manager|keychain|credential|autofill|cached credentials' || true"#
+            ],
+            summary: "Credential storage, autofill and keychain policy need review.",
+            remediation: "Use an approved password manager or managed keychain policy, and restrict credential autofill or cached credentials where required.",
+            severity: .high,
+            mappings: hardeningMappings("Credential protection", "Protect stored passwords, keys and tokens from unnecessary exposure.")
+        ),
+        terminalSecureKeyboardDefinition(),
+        reviewDefinition(
+            id: "certificate-authority-trust",
+            title: "Certificate authority trust",
+            category: .platform,
+            commands: [
+                #"/usr/bin/security dump-trust-settings -d 2>/dev/null | /usr/bin/head -140 || true"#,
+                #"/usr/bin/profiles show -type configuration 2>/dev/null | /usr/bin/grep -Ei 'certificate|payloadcertificate|trust|CA' || true"#
+            ],
+            summary: "Approved certificate authorities and custom trust settings need review.",
+            remediation: "Remove unapproved trusted roots and deploy approved certificate trust through MDM or a documented certificate-management process.",
+            severity: .high,
+            requiresAdmin: true,
+            mappings: hardeningMappings("Certificate trust", "Trust only approved certificate authorities for secure communications.")
+        ),
+        reviewDefinition(
+            id: "directory-services-integration",
+            title: "Directory services integration",
+            category: .identity,
+            commands: [
+                #"/usr/sbin/dsconfigad -show 2>/dev/null || true"#,
+                #"/usr/bin/dscl localhost -list /LDAPv3 2>/dev/null || true"#
+            ],
+            summary: "Directory binding or identity-provider integration needs review where central identity is required.",
+            remediation: "Bind or integrate the Mac with the approved identity service only where required, and prefer modern MDM/IdP patterns over unmanaged local-only identity for business fleets.",
+            severity: .medium,
+            mappings: hardeningMappings("Directory services", "Use managed identity where central account control is required.")
+        ),
+        reviewDefinition(
+            id: "removable-media-encryption",
+            title: "Removable media encryption",
+            category: .data,
+            commands: [
+                #"/usr/bin/profiles show -type configuration 2>/dev/null | /usr/bin/grep -Ei 'removable|external disk|media|encrypt|disk image|USB' || true"#,
+                #"/usr/sbin/diskutil list external 2>/dev/null || true"#
+            ],
+            summary: "External and removable media encryption policy needs review.",
+            remediation: "Require approved encryption for removable storage that carries sensitive data, and restrict unapproved media where needed.",
+            severity: .high,
+            mappings: hardeningMappings("Portable media", "Protect data copied to external drives or removable media.")
+        ),
+        reviewDefinition(
+            id: "app-installation-restrictions",
+            title: "Application installation restrictions",
+            category: .malware,
+            commands: [
+                #"/usr/sbin/spctl --status 2>/dev/null || true"#,
+                #"/usr/bin/profiles show -type configuration 2>/dev/null | /usr/bin/grep -Ei 'Application|Software|App Store|install|managed app|allowAppInstallation' || true"#
+            ],
+            summary: "Application installation controls need review beyond Gatekeeper's basic status.",
+            remediation: "Use MDM, managed app deployment or application control to limit who can install software and what sources are approved.",
+            severity: .high,
+            mappings: hardeningMappings("Application control", "Prevent unapproved software from being installed or run.", essentialEight: true)
+        ),
+        reviewDefinition(
+            id: "setup-assistant-restrictions",
+            title: "Setup Assistant restrictions",
+            category: .management,
+            commands: [
+                #"/usr/bin/profiles show -type configuration 2>/dev/null | /usr/bin/grep -Ei 'Setup Assistant|Siri|Screen Time|Touch ID|Apple Intelligence|Privacy|Erase Content|skip' || true"#
+            ],
+            summary: "Setup Assistant prompts and Erase Content and Settings restrictions need review.",
+            remediation: "Use MDM to skip or restrict setup steps that should not be configured by end users and to control Erase Content and Settings where required.",
+            severity: .medium,
+            mappings: hardeningMappings("Setup Assistant", "Keep first-run choices aligned with the managed baseline instead of leaving them to users.")
+        ),
+        reviewDefinition(
+            id: "location-services-review",
+            title: "Location services review",
+            category: .platform,
+            commands: [
+                #"/usr/bin/defaults read /var/db/locationd/Library/Preferences/ByHost/com.apple.locationd 2>/dev/null || true"#,
+                #"/usr/bin/profiles show -type configuration 2>/dev/null | /usr/bin/grep -Ei 'Location Services|locationd|menu bar' || true"#
+            ],
+            summary: "Location Services state and menu-bar visibility need review.",
+            remediation: "Set Location Services according to privacy and operational needs, and show location usage in the menu bar where the baseline requires visibility.",
+            severity: .low,
+            requiresAdmin: true,
+            mappings: hardeningMappings("Location services", "Limit or make visible features that use the Mac's location.")
+        ),
+        reviewDefinition(
+            id: "bluetooth-wifi-controls",
+            title: "Bluetooth and Wi-Fi controls",
+            category: .network,
+            commands: [
+                #"/usr/sbin/networksetup -listallhardwareports 2>/dev/null | /usr/bin/grep -A2 -Ei 'Wi-Fi|AirPort|Bluetooth' || true"#,
+                #"/usr/bin/defaults read /Library/Preferences/com.apple.Bluetooth 2>/dev/null | /usr/bin/head -120 || true"#,
+                #"/usr/bin/profiles show -type configuration 2>/dev/null | /usr/bin/grep -Ei 'Bluetooth|Wi-Fi|WiFi|wireless|menu' || true"#
+            ],
+            summary: "Bluetooth and Wi-Fi interface, menu and sharing controls need review.",
+            remediation: "Disable unused wireless interfaces or restrict settings panes and sharing features where the environment requires tighter control.",
+            severity: .medium,
+            requiresAdmin: true,
+            mappings: hardeningMappings("Wireless controls", "Reduce unnecessary wireless exposure and make managed wireless settings visible.")
+        ),
+        reviewDefinition(
+            id: "hardware-security-support",
+            title: "Hardware security support",
+            category: .platform,
+            commands: [
+                #"/usr/sbin/system_profiler SPHardwareDataType SPiBridgeDataType -detailLevel mini 2>/dev/null || true"#,
+                #"/usr/bin/uname -m 2>/dev/null || true"#
+            ],
+            summary: "Mac hardware generation and security-chip support need review.",
+            remediation: "Prefer supported Apple Silicon or T2-equipped Macs for managed fleets, and replace hardware that no longer receives the required security support.",
+            severity: .medium,
+            mappings: hardeningMappings("Supported Mac hardware", "Use Mac hardware that supports current platform security and update requirements.")
+        ),
+        reviewDefinition(
+            id: "outbound-network-filtering",
+            title: "Outbound network filtering",
+            category: .network,
+            commands: [
+                #"/usr/bin/systemextensionsctl list 2>/dev/null | /usr/bin/grep -Ei 'network|filter|content|endpoint|firewall|lulu|defender|crowdstrike|sentinelone' || true"#,
+                #"/usr/bin/profiles show -type configuration 2>/dev/null | /usr/bin/grep -Ei 'ContentFilter|NetworkExtension|Firewall|WebContentFilter|FilterDataProvider|FilterPacketProvider' || true"#
+            ],
+            summary: "Outbound app and network filtering needs review where the baseline requires approved outbound connections.",
+            remediation: "Use an approved endpoint firewall, content filter or network extension policy to control outbound traffic where required.",
+            severity: .high,
+            mappings: hardeningMappings("Outbound network control", "Restrict outbound connections to approved applications and services where required.")
+        )
     ]
 
     static let definitionsByID: [String: AuditDefinition] = Dictionary(uniqueKeysWithValues: definitions.map { ($0.id, $0) })
@@ -1203,13 +1860,4 @@ struct AuditDefinition: Identifiable, Sendable {
         self.mappings = CheckCatalog.expandedMappings(mappings)
         self.run = run
     }
-}
-
-struct MacOSCoverageSource: Identifiable, Sendable {
-    var id: String { title }
-    let title: String
-    let scope: String
-    let sourceItems: String
-    let status: String
-    let note: String
 }

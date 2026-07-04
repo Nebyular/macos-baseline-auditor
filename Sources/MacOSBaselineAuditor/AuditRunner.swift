@@ -155,18 +155,80 @@ final class AuditRunner: ObservableObject {
     }
 
     private func adjust(_ result: CheckResult, for mode: PolicyMode) -> CheckResult {
+        let personalAdvisory = Set([
+            "audit-event-coverage",
+            "audit-log-integrity",
+            "audit-retention-failure",
+            "smartcard-certificate-trust",
+            "sudo-hardening",
+            "ssh-hardening",
+            "system-log-permissions",
+            "directory-services-integration",
+            "setup-assistant-restrictions",
+            "outbound-network-filtering"
+        ])
+        let smallBusinessAdvisory = Set([
+            "smartcard-certificate-trust",
+            "directory-services-integration",
+            "setup-assistant-restrictions"
+        ])
+        let highAssuranceReview = Set([
+            "audit-event-coverage",
+            "audit-log-integrity",
+            "audit-retention-failure",
+            "password-policy",
+            "smartcard-certificate-trust",
+            "authentication-hardening",
+            "login-window-hardening",
+            "sudo-hardening",
+            "ssh-hardening",
+            "time-synchronization",
+            "built-in-service-minimization",
+            "sharing-service-hardening",
+            "device-media-restrictions",
+            "privacy-telemetry-restrictions",
+            "apple-intelligence-restrictions",
+            "continuity-sharing-restrictions",
+            "safari-hardening",
+            "filesystem-permissions",
+            "home-folder-permissions",
+            "system-log-permissions",
+            "sleep-power-hardening",
+            "application-update-scope",
+            "credential-storage-hardening",
+            "terminal-secure-keyboard",
+            "certificate-authority-trust",
+            "directory-services-integration",
+            "removable-media-encryption",
+            "app-installation-restrictions",
+            "setup-assistant-restrictions",
+            "location-services-review",
+            "bluetooth-wifi-controls",
+            "hardware-security-support",
+            "outbound-network-filtering"
+        ])
+
         switch mode {
         case .personal:
+            if personalAdvisory.contains(result.id), result.state == .needsReview {
+                return copy(result, state: .notApplicable, summary: "\(result.summary) Personal mode treats this as advisory unless the Mac stores sensitive organisational data.")
+            }
             if ["mdm", "vpn", "icloud", "airdrop", "edr-presence", "time-machine"].contains(result.id), result.state == .needsReview {
                 return copy(result, state: .notApplicable, summary: "\(result.summary) Personal mode treats this as advisory unless the Mac stores organisational data.")
             }
         case .smallBusiness:
+            if smallBusinessAdvisory.contains(result.id), result.state == .needsReview {
+                return copy(result, state: .notApplicable, summary: "\(result.summary) Small-business mode treats this as advisory unless central management or regulated data is in scope.")
+            }
             if ["mdm", "vpn"].contains(result.id), result.state == .needsReview {
                 return copy(result, state: .notApplicable, summary: "\(result.summary) Small-business mode treats this as advisory unless central management or remote access is in scope.")
             }
         case .enterprise:
             return result
         case .government:
+            if highAssuranceReview.contains(result.id), result.state == .needsReview {
+                return copy(result, state: .nonCompliant, summary: "\(result.summary) Government/high-assurance mode requires documented enforcement, reviewed evidence or an approved exception.")
+            }
             if ["stealth", "remote-login", "vpn", "icloud", "airdrop", "time-machine", "edr-presence", "mdm"].contains(result.id), result.state == .needsReview {
                 return copy(result, state: .nonCompliant, summary: "\(result.summary) Government/high-assurance mode requires documented enforcement or exception evidence.")
             }
@@ -356,12 +418,6 @@ final class AuditRunner: ObservableObject {
 
         lines.append(contentsOf: CheckCatalog.sources.map { "- \($0)" })
         lines.append("")
-        lines.append("## macOS-only coverage scope")
-        lines.append("")
-        for source in CheckCatalog.macOSCoverage {
-            lines.append("- \(source.title): \(source.sourceItems) \(source.scope.lowercased()) - \(source.status). \(source.note)")
-        }
-        lines.append("")
         lines.append("## Results")
         lines.append("")
 
@@ -459,8 +515,6 @@ final class AuditRunner: ObservableObject {
             <div class="metric"><strong>\(counts[.needsReview] ?? 0)</strong><br>Needs review</div>
             <div class="metric"><strong>\(policyAdjustedResults.filter(\.requiresAdmin).count)</strong><br>Admin/deep checks</div>
           </div>
-          <h2>macOS-only coverage scope</h2>
-          <ul>\(CheckCatalog.macOSCoverage.map { "<li><strong>\(escape($0.title))</strong>: \(escape($0.sourceItems)) \(escape($0.scope.lowercased())) - \(escape($0.status)). \(escape($0.note))</li>" }.joined())</ul>
           \(findingRows)
         </body>
         </html>

@@ -1,9 +1,36 @@
-# Mac Harden Audit
+# macOS Baseline Auditor
 
-Mac Harden Audit is a local SwiftUI macOS compliance checker for practical workstation hardening evidence. It maps machine-readable checks to Five Eyes-aligned guidance:
+macOS Baseline Auditor is a local SwiftUI app for checking practical macOS hardening posture against Five Eyes-aligned guidance. It focuses on Mac-local settings and evidence: platform protections, update posture, account controls, network exposure, data protection, logging, and enterprise-management indicators.
+
+> Version 0.1 ships with source code and a macOS app build attached to the GitHub release.
+
+![macOS Baseline Auditor dashboard](docs/screenshots/macos-baseline-auditor-dashboard.png)
+
+## Screenshots
+
+| Findings dashboard | Review and fix page |
+| --- | --- |
+| ![macOS Baseline Auditor findings view](docs/screenshots/macos-baseline-auditor-findings.png) | ![macOS Baseline Auditor review and fix page](docs/screenshots/macos-baseline-auditor-review-fix-updates.png) |
+
+## What It Does
+
+- Runs local macOS hardening checks and reports compliance state, severity, evidence, and remediation.
+- Maps checks to guidance from Australia, Canada, New Zealand, the United Kingdom, and the United States.
+- Supports Home / personal use, Small business, Enterprise managed, and Government / high assurance modes.
+- Uses one native macOS administrator authorization prompt per audit run for deeper read-only visibility.
+- Continues in standard mode if authorization is cancelled, with an in-app warning banner.
+- Opens detailed review pages with plain-English explanations, standards mappings, raw evidence, and remediation guidance.
+- Provides Fix and Revert Fix actions where a safe local remediation exists.
+- Allows manual Acknowledged / Resolved status for items that require human, MDM, or admin-console evidence.
+- Exports Markdown, HTML, and admin/deep-visibility evidence scripts.
+
+## Standards Mapping
+
+The app maps macOS-hardening checks to:
 
 - ASD Essential Eight
 - ASD Information Security Manual control families
+- CIS macOS Benchmark and CIS Controls concepts
 - US NIST SP 800-53 control families
 - US NIST macOS Security Compliance Project (mSCP)
 - US DISA STIG macOS-aligned hardening via mSCP
@@ -11,63 +38,69 @@ Mac Harden Audit is a local SwiftUI macOS compliance checker for practical works
 - Canadian Centre for Cyber Security baseline controls
 - New Zealand NZISM control families
 
-The app runs local read-only commands such as `fdesetup`, `spctl`, `csrutil`, `socketfilterfw`, `defaults`, `profiles`, `pkgutil`, `systemsetup` and `scutil`. Each result shows:
+This is not a replacement for a formal compliance assessment. It is a local endpoint baseline tool intended to help collect, explain, and remediate Mac hardening evidence.
 
-- Compliance state
-- Severity
-- Policy-mode adjusted status
-- The standards and control family it maps to
-- Why the device passed, failed or needs manual review
-- Raw command evidence
-- Suggested remediation
-- Optional shell/manual remediation artifacts
+## Scope
 
-On first launch the app asks which environment is being assessed: Home / personal use, Small business, Enterprise managed, or Government / high assurance. When the user clicks **Run Checks**, it requests administrator authorization once with the native macOS password prompt so it can collect deeper system evidence for MDM, launchd services, and protected preference domains in a single privileged batch. If the user cancels or authorization is unavailable, the audit continues in standard mode and shows a warning banner that admin/deep visibility findings are best-effort.
+The app is intentionally scoped to macOS endpoint hardening. It excludes organisational, personnel, physical, cloud-only, Windows-only, server-application-only, and network-infrastructure-only controls unless they produce a concrete Mac-local setting, local evidence point, MDM payload, or Mac-admin console evidence item.
 
-## Build
+Some requirements are marked `Needs review` because they depend on context that cannot be proven locally, such as MDM intent, EDR health, backup recoverability, privileged-access approvals, iCloud exception handling, VPN architecture, or formal risk acceptance.
+
+## Build From Source
+
+Install Xcode or Apple's Command Line Tools, then build with Swift Package Manager:
 
 ```sh
-DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer swift build
+swift build
 ```
 
 Run from source:
 
 ```sh
-DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer swift run MacHardenAudit
+swift run MacOSBaselineAuditor
 ```
 
-You can also open the folder in Xcode-beta as a Swift Package.
+You can also open `Package.swift` in Xcode and run the `MacOSBaselineAuditor` executable target.
 
-Package a local `.app` bundle with the included icon and ad-hoc signing:
+`clang` is provided by Xcode and the Command Line Tools, but this is a SwiftUI app, so it is built through Swift Package Manager/Xcode rather than by invoking `clang` directly.
+
+## Local Packaging
+
+For local development, a helper script can build an ad-hoc signed `.app` bundle:
 
 ```sh
 Scripts/package_app.zsh
 ```
 
-The packaged app is written to `outputs/Mac Harden Audit.app`. The `outputs/`, `work/`, and `.build/` directories are intentionally ignored by Git.
+For a release-configuration convenience build:
 
-## Scope
+```sh
+CONFIGURATION=release Scripts/package_app.zsh
+```
 
-This app is scoped to macOS endpoint controls only. It does not attempt to represent every organisational, network, cloud, policy, personnel or procedural control from the wider Five Eyes frameworks.
+The local bundle is written to `outputs/macOS Baseline Auditor.app`. Ad-hoc signing is useful for testing and optional GitHub release assets, but it is not the same as Developer ID signing and Apple notarization.
 
-This app performs the macOS checks that can be safely inspected from a local macOS process. Some macOS guideline requirements are intentionally marked `Needs review` because they depend on enterprise context that cannot be proven locally, such as MDM policy intent, EDR telemetry, backup recoverability, privileged-access approvals, iCloud exception handling, VPN architecture, or formal risk acceptance.
+## GitHub Release Build
 
-Policy modes adjust ambiguous findings for the target environment:
+The GitHub release includes:
 
-- Home / personal use
-- Small business
-- Enterprise managed
-- Government / high assurance
+- `macos-baseline-auditor-v0.1.0-source-only.zip`
+- `macos-baseline-auditor-v0.1.0-macos-ad-hoc.zip`
 
-The app also exports an admin/deep visibility evidence script. The script is read-only and intended for reviewed, separate execution when elevated macOS visibility is needed or when the in-app administrator prompt was skipped.
+The macOS app build is ad-hoc signed and not notarized. On first launch, macOS may block it because it has not been checked by Apple. If you trust this build, try to open the app once, then go to **System Settings > Privacy & Security**, scroll to **Security**, and choose **Open Anyway** for macOS Baseline Auditor. Apple notes that this button is available for about an hour after the first blocked launch attempt. See Apple's guide: https://support.apple.com/en-au/guide/mac-help/mh40616/mac
 
-Priority findings and check rows can be opened in a full Review & Fix page. The page keeps evidence, mappings, recommendations and remediation artifacts in a dedicated scrollable view. Where a safe local remediation exists, the app shows a Fix button. Admin fixes use the macOS administrator authorisation prompt; the app does not collect or store the user's password. If a successful fix has a known undo path, the page shows a Revert Fix button for the current app session and restores the setting captured before the fix ran. Fix and revert actions do not automatically start a new privileged audit; click **Run Checks** when ready to verify several changes with one audit authorization prompt.
+## Using The App
 
-Checks that cannot be automatically validated or fixed can be marked **Acknowledged / Resolved** from the Review page after manual review. These acknowledgements persist and treat the item as compliant until cleared or until **Audit > Reset App to Defaults...** is used from the menu bar. Reset also returns the app to the first-launch environment prompt.
+1. Launch the app from source or from the GitHub release build.
+2. Choose the environment being assessed.
+3. Click **Run Checks**.
+4. Approve the native macOS administrator prompt for deeper local evidence, or cancel to continue in standard mode.
+5. Open priority findings or check rows to review details.
+6. Use **Fix** only after reviewing the command and impact.
+7. Use **Revert Fix** where available if the change needs to be undone.
+8. Re-run checks to verify the updated posture.
 
-Review & Fix pages also include plain-English "What this is" and "Why it matters" sections for each check, so items like XProtect, FileVault, Gatekeeper and auditd can be understood without specialist macOS security knowledge. Toolbar buttons include hover help for their actions.
-
-The interface uses native SwiftUI macOS controls, sidebars, toolbars, system symbols and material-backed action rows so it follows current macOS Human Interface Guidelines and remains compatible with the newer Liquid Glass direction without relying on custom imitation chrome.
+The app does not collect or store the user's password. Administrator prompts are handled by macOS.
 
 ## Source Guidance
 
@@ -82,54 +115,8 @@ The interface uses native SwiftUI macOS controls, sidebars, toolbars, system sym
 - Canadian Centre for Cyber Security Baseline Cyber Security Controls: https://www.cyber.gc.ca/en/guidance/baseline-cyber-security-controls-small-and-medium-organizations
 - NZ NCSC and NZISM entry point: https://www.ncsc.govt.nz/
 
-## macOS Coverage Scope
+## License
 
-Version 0.1 is not a complete implementation of every public macOS benchmark rule. It is a focused first pass of 25 automated/local checks plus manual-review findings.
+Copyright 2026 Jack Ford.
 
-The intended complete scope is macOS-hardening only. Rows that are policy/process-only, Windows-only, server-application-only, cloud-only, network-infrastructure-only, or source-marked inherent/not-applicable are excluded from the user-facing matrix.
-
-- ASD Essential Eight ML3 OSCAL resolved profile: 43 source controls triaged for Mac hardening applicability
-- ASD ISM endpoint candidate groups: 119 source controls from hardening-relevant ISM OSCAL groups
-- US NIST mSCP `all_rules_macos_26.0`: 259 macOS source rules
-- US DISA STIG `disa_stig_macos_26.0` through mSCP: 159 macOS source rules
-- UK NCSC macOS Device Security Guidance: 15 curated macOS guidance rows
-- Canada CCCS baseline controls: 9 Mac hardening baseline rows
-- NZISM: 3 public topic rows that map to Mac hardening themes
-
-Controls outside macOS hardening posture are out of scope unless they produce a Mac-local setting, local evidence point, MDM payload, or Mac-admin console evidence item.
-
-The working matrix is in `docs/five-eyes-macos-coverage-matrix.csv`, with a readable summary in `docs/five-eyes-macos-coverage-matrix.md`. The CSV includes environment columns for Home / personal use, Small business, Enterprise managed, and Government / high assurance. `Planned check` means the row is Mac-hardening relevant, but the app does not yet have an automated check, manual-review workflow, or admin-console evidence path mapped for it.
-
-## Current Checks
-
-- FileVault full disk encryption
-- Gatekeeper enforcement
-- System Integrity Protection
-- Application firewall
-- Firewall stealth mode
-- Automatic macOS security update settings
-- macOS version currency
-- Screen lock after inactivity
-- Remote Login SSH exposure
-- Remote Apple Events
-- Guest account status
-- Automatic login
-- Password hints
-- File Sharing service
-- Screen Sharing service
-- AirDrop restriction
-- SSH root login setting
-- Local admin user review
-- MDM enrolment
-- auditd status
-- XProtect and security data updates
-- Endpoint security product presence
-- Backup destination review
-- Personal iCloud usage
-- VPN configuration review
-
-## Exports
-
-- Markdown report
-- HTML report
-- Admin/deep visibility evidence script
+macOS Baseline Auditor is licensed under the Apache License, Version 2.0. See `LICENSE` and `NOTICE`.

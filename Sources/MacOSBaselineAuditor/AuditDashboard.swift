@@ -118,7 +118,7 @@ struct AuditDashboard: View {
         .onAppear {
             isShowingEnvironmentPrompt = !runner.hasSelectedEnvironment
         }
-        .onReceive(NotificationCenter.default.publisher(for: .macHardenAuditResetRequested)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .macOSBaselineAuditorResetRequested)) { _ in
             detailPageResultID = nil
             selectedResultID = nil
             runner.resetToDefaults()
@@ -140,7 +140,7 @@ struct AuditDashboard: View {
 
     private func writeMarkdownReport() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Mac-Harden-Audit-report.md"
+        panel.nameFieldStringValue = "macOS-Baseline-Auditor-report.md"
         panel.allowedContentTypes = [.plainText]
         panel.canCreateDirectories = true
 
@@ -155,7 +155,7 @@ struct AuditDashboard: View {
 
     private func writeHTMLReport() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Mac-Harden-Audit-report.html"
+        panel.nameFieldStringValue = "macOS-Baseline-Auditor-report.html"
         panel.allowedContentTypes = [.html]
         panel.canCreateDirectories = true
 
@@ -170,7 +170,7 @@ struct AuditDashboard: View {
 
     private func writeAdminScript() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Mac-Harden-Audit-admin-evidence.zsh"
+        panel.nameFieldStringValue = "macOS-Baseline-Auditor-admin-evidence.zsh"
         panel.allowedContentTypes = [.shellScript]
         panel.canCreateDirectories = true
 
@@ -416,12 +416,6 @@ struct Sidebar: View {
                 }
             }
 
-            Divider()
-
-            MacOSCoverageSection()
-
-            Divider()
-
             VStack(alignment: .leading, spacing: 6) {
                 Text("Source Families")
                     .font(.headline)
@@ -452,38 +446,6 @@ struct Sidebar: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
-struct MacOSCoverageSection: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("macOS Coverage")
-                .font(.headline)
-            ForEach(CheckCatalog.macOSCoverage) { source in
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(source.title)
-                            .font(.caption.weight(.semibold))
-                            .lineLimit(1)
-                        Spacer(minLength: 6)
-                        Text(source.status)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    Text("\(source.sourceItems) · \(source.scope)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                    Text(source.note)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, 2)
-            }
         }
     }
 }
@@ -731,6 +693,10 @@ struct ResultDetail: View {
                     Text(result.remediation)
                 }
 
+                if ManualResolutionGuides.hasGuide(for: result.id) {
+                    ManualResolutionGuidanceSection(guide: ManualResolutionGuides.guide(for: result.id))
+                }
+
                 if !result.remediationArtifacts.isEmpty {
                     LabeledSection("Remediation Artifacts") {
                         VStack(alignment: .leading, spacing: 10) {
@@ -849,6 +815,10 @@ struct FindingPage: View {
 
                     LabeledSection("Recommendation") {
                         Text(result.remediation)
+                    }
+
+                    if ManualResolutionGuides.hasGuide(for: result.id) {
+                        ManualResolutionGuidanceSection(guide: ManualResolutionGuides.guide(for: result.id))
                     }
 
                     FixActionsSection(
@@ -996,6 +966,59 @@ struct FindingPage: View {
                 """
             }
         }
+    }
+}
+
+struct ManualResolutionGuidanceSection: View {
+    let guide: ManualResolutionGuide
+
+    var body: some View {
+        LabeledSection("Manual Resolution Guide") {
+            VStack(alignment: .leading, spacing: 12) {
+                GuidanceBlock(title: "Good State", systemImage: "checkmark.shield", items: guide.goodState)
+                GuidanceBlock(title: "How To Resolve", systemImage: "wrench.and.screwdriver", items: guide.howToResolve)
+                GuidanceBlock(title: "Evidence To Keep", systemImage: "doc.text.magnifyingglass", items: guide.evidenceToKeep)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("When To Acknowledge", systemImage: "checkmark.seal")
+                        .font(.subheadline.weight(.semibold))
+                    Text(guide.acknowledgeWhen)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+    }
+}
+
+struct GuidanceBlock: View {
+    let title: String
+    let systemImage: String
+    let items: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(title, systemImage: systemImage)
+                .font(.subheadline.weight(.semibold))
+
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(items, id: \.self) { item in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("-")
+                            .foregroundStyle(.secondary)
+                        Text(item)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
     }
 }
 

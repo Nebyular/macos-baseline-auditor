@@ -3,16 +3,16 @@
 import PackageDescription
 
 let package = Package(
-    name: "MacHardenAudit",
+    name: "MacOSBaselineAuditor",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "MacHardenAudit", targets: ["MacHardenAudit"])
+        .executable(name: "MacOSBaselineAuditor", targets: ["MacOSBaselineAuditor"])
     ],
     targets: [
         .executableTarget(
-            name: "MacHardenAudit"
+            name: "MacOSBaselineAuditor"
         )
     ]
 )

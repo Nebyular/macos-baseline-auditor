@@ -146,9 +146,13 @@ enum PolicyMode: String, CaseIterable, Identifiable, Codable, Sendable {
 }
 
 enum AppDefaults {
-    static let displayName = "Mac Harden Audit"
-    static let policyModeKey = "MacHardenAudit.policyMode"
-    static let acknowledgedIDsKey = "MacHardenAudit.acknowledgedIDs"
+    static let displayName = "macOS Baseline Auditor"
+    static let version = "0.1.0"
+    static let developerCredit = "Developed by Jack Ford"
+    static let copyrightCredit = "Copyright 2026 Jack Ford"
+    static let licenseCredit = "Licensed under the Apache License 2.0"
+    static let policyModeKey = "MacOSBaselineAuditor.policyMode"
+    static let acknowledgedIDsKey = "MacOSBaselineAuditor.acknowledgedIDs"
 
     static func reset() {
         UserDefaults.standard.removeObject(forKey: policyModeKey)
@@ -157,7 +161,7 @@ enum AppDefaults {
 }
 
 extension Notification.Name {
-    static let macHardenAuditResetRequested = Notification.Name("MacHardenAuditResetRequested")
+    static let macOSBaselineAuditorResetRequested = Notification.Name("MacOSBaselineAuditorResetRequested")
 }
 
 enum AdminAuditState: String, Codable, Sendable {

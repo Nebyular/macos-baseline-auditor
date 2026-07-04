@@ -2,14 +2,20 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_NAME="Mac Harden Audit"
-EXECUTABLE_NAME="MacHardenAudit"
+APP_NAME="macOS Baseline Auditor"
+EXECUTABLE_NAME="MacOSBaselineAuditor"
 APP_DIR="$ROOT_DIR/outputs/$APP_NAME.app"
 BUILD_DIR="$ROOT_DIR/work/.build"
 CACHE_DIR="$ROOT_DIR/work/swiftpm-cache"
 MODULE_CACHE="$ROOT_DIR/work/clang-module-cache"
-ICON_FILE="$ROOT_DIR/Assets/AppIcon/MacHardenAudit.icns"
-DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode-beta.app/Contents/Developer}"
+ICON_FILE="$ROOT_DIR/Assets/AppIcon/MacOSBaselineAuditor.icns"
+DEVELOPER_DIR="${DEVELOPER_DIR:-$(xcode-select -p)}"
+CONFIGURATION="${CONFIGURATION:-debug}"
+
+if [[ "$CONFIGURATION" != "debug" && "$CONFIGURATION" != "release" ]]; then
+  echo "CONFIGURATION must be 'debug' or 'release'" >&2
+  exit 64
+fi
 
 mkdir -p "$ROOT_DIR/outputs" "$BUILD_DIR" "$CACHE_DIR" "$MODULE_CACHE"
 
@@ -17,6 +23,7 @@ cd "$ROOT_DIR"
 CLANG_MODULE_CACHE_PATH="$MODULE_CACHE" \
 DEVELOPER_DIR="$DEVELOPER_DIR" \
 swift build \
+  --configuration "$CONFIGURATION" \
   --disable-sandbox \
   --scratch-path "$BUILD_DIR" \
   --cache-path "$CACHE_DIR"
@@ -24,8 +31,8 @@ swift build \
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
-cp "$BUILD_DIR/debug/$EXECUTABLE_NAME" "$APP_DIR/Contents/MacOS/$EXECUTABLE_NAME"
-cp "$ICON_FILE" "$APP_DIR/Contents/Resources/MacHardenAudit.icns"
+cp "$BUILD_DIR/$CONFIGURATION/$EXECUTABLE_NAME" "$APP_DIR/Contents/MacOS/$EXECUTABLE_NAME"
+cp "$ICON_FILE" "$APP_DIR/Contents/Resources/MacOSBaselineAuditor.icns"
 
 cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -39,9 +46,9 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key>
   <string>$EXECUTABLE_NAME</string>
   <key>CFBundleIconFile</key>
-  <string>MacHardenAudit.icns</string>
+  <string>MacOSBaselineAuditor.icns</string>
   <key>CFBundleIdentifier</key>
-  <string>local.codex.MacHardenAudit</string>
+  <string>dev.jackford.macos-baseline-auditor</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
@@ -54,6 +61,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
   <string>1</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
+  <key>NSHumanReadableCopyright</key>
+  <string>Copyright 2026 Jack Ford. Developed by Jack Ford. Licensed under the Apache License 2.0.</string>
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSSupportsAutomaticTermination</key>
